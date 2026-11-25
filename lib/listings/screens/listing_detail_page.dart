@@ -6,6 +6,7 @@ import '../services/listing_service.dart';
 import '../utils/format.dart';
 import '../widgets/listing_image.dart';
 import '../widgets/listing_style.dart';
+import 'listing_form_page.dart';
 
 /// Halaman detail listing. Mengembalikan `true` lewat `Navigator.pop` kalau
 /// listing diubah atau dihapus, supaya daftar sebelumnya bisa dimuat ulang.
@@ -90,6 +91,23 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _edit() async {
+    final listing = _listing;
+    if (listing == null || _busy) return;
+    final updated = await Navigator.of(context).push<ListingDetail>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ListingFormPage(service: widget.service, initial: listing),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    setState(() {
+      _listing = updated;
+      _changed = true;
+    });
+    _toast('Perubahan listing disimpan.');
   }
 
   Future<void> _delete() async {
@@ -380,6 +398,11 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
                   ),
                   label: Text(listing.isSold ? 'Jual lagi' : 'Tandai terjual'),
                 ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _edit,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Ubah'),
+              ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF9A2E22),

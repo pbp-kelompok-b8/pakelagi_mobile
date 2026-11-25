@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../listings/screens/listing_catalog_page.dart';
+import '../listings/screens/my_listings_page.dart';
 import '../listings/services/listing_service.dart';
 import '../sustainable_guides/screens/jurnal_page.dart';
 import 'beranda_page.dart';
@@ -62,10 +63,7 @@ class _MainShellState extends State<MainShell> {
               onOpenSell: () => _select(_Tab.jual),
             ),
             ListingCatalogPage(service: _listings),
-            const _ModulePreview(
-              title: 'Pasang Listing',
-              description: 'Form untuk memasang listing akan tersedia di sini.',
-            ),
+            MyListingsPage(service: _listings),
             const JurnalPage(),
             _ModulePreview(
               title: 'Profil dan Akun',
