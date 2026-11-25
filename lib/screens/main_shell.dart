@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../listings/screens/listing_catalog_page.dart';
+import '../listings/services/listing_service.dart';
 import '../sustainable_guides/screens/jurnal_page.dart';
 import 'beranda_page.dart';
 
 enum _Tab { beranda, katalog, jual, jurnal, akun }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  const MainShell({super.key, this.listingService});
+
+  /// Bisa diganti di test supaya tidak memanggil server sungguhan.
+  final ListingService? listingService;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -14,6 +19,8 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   _Tab _tab = _Tab.beranda;
+  late final ListingService _listings =
+      widget.listingService ?? ListingService();
 
   void _select(_Tab tab) {
     if (tab == _tab) return;
@@ -54,10 +61,7 @@ class _MainShellState extends State<MainShell> {
               onOpenJournal: () => _select(_Tab.jurnal),
               onOpenSell: () => _select(_Tab.jual),
             ),
-            const _ModulePreview(
-              title: 'Katalog Pakaian',
-              description: 'Daftar pakaian preloved akan tampil di sini.',
-            ),
+            ListingCatalogPage(service: _listings),
             const _ModulePreview(
               title: 'Pasang Listing',
               description: 'Form untuk memasang listing akan tersedia di sini.',
