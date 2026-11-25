@@ -1,0 +1,168 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pakelagi_mobile/core/api_session.dart';
+import 'package:pakelagi_mobile/listings/services/listing_service.dart';
+
+/// Backend palsu untuk widget test: menyimpan semua request dan menjawab
+/// seperti API listing Django, tanpa jaringan.
+class FakeListingApi {
+  FakeListingApi({this.total = 3, this.owner = false});
+
+  /// Jumlah listing di katalog (12 per halaman seperti backend).
+  int total;
+  bool owner;
+  bool failCatalog = false;
+  bool loggedIn = false;
+  bool profileComplete = true;
+  String status = 'Available';
+  final List<http.Request> requests = [];
+
+  late final ApiSession session = ApiSession(
+    baseUrl: 'https://pakelagi.test',
+    client: MockClient(_handle),
+  );
+  late final ListingService service = ListingService(session);
+
+  Iterable<http.Request> requestsTo(String path, [String method = 'GET']) =>
+      requests.where((r) => r.url.path == path && r.method == method);
+
+  static Map<String, dynamic> card(int id, {String status = 'Available'}) => {
+    'id': id,
+    'title': 'Kemeja flanel $id',
+    'brand': 'Uniqlo',
+    'category': 'Top',
+    'size': 'M',
+    'condition': 'Good',
+    'price': 85000 + id,
+    'image_url': '',
+    'city': 'Kota Bandung, Jawa Barat',
+    'status': status,
+    'sustainability_tags': ['Tersedia lokal'],
+    'is_favorited': false,
+    'created_at': '2026-11-20T10:00:00Z',
+  };
+
+  Map<String, dynamic> detail(int id) => {
+    ...card(id, status: status),
+    'description': 'Flanel tebal, kancing lengkap.',
+    'is_repairable': false,
+    'is_upcycled': false,
+    'is_locally_available': true,
+    'extends_clothing_life': true,
+    'sold_at': null,
+    'updated_at': '2026-11-20T10:00:00Z',
+    'seller': {'id': 1, 'display_name': 'Nina Arum', 'active_listings': 4},
+    'is_owner': owner,
+    'latitude': null,
+    'longitude': null,
+  };
+
+  http.Response _json(Object body, [int code = 200]) => http.Response(
+    jsonEncode(body),
+    code,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
+
+  Future<http.Response> _handle(http.Request request) async {
+    requests.add(request);
+    final path = request.url.path;
+    final method = request.method;
+
+    if (path == '/accounts/login/') {
+      return http.Response(
+        '',
+        200,
+        headers: {'set-cookie': 'csrftoken=tok; Path=/'},
+      );
+    }
+    if (path == '/api/v1/accounts/login/') {
+      loggedIn = true;
+      return _json({
+        'account': {'id': 9, 'username': 'nugraha', 'email': 'n@x.id'},
+        'profile_complete': profileComplete,
+      });
+    }
+    if (path == '/api/v1/listings/mine/') {
+      if (!loggedIn) {
+        return _json({
+          'detail': 'Authentication credentials were not provided.',
+        }, 403);
+      }
+      if (!profileComplete) {
+        return _json({
+          'detail': 'Lengkapi profil untuk mengelola listing.',
+        }, 403);
+      }
+      return _json({
+        'count': 2,
+        'next': null,
+        'previous': null,
+        'results': [card(21), card(22, status: 'Sold')],
+        'status': request.url.queryParameters['status'] ?? '',
+        'counts': {'all': 2, 'tersedia': 1, 'terjual': 1, 'disembunyikan': 0},
+      });
+    }
+    if (path == '/api/v1/listings/' && method == 'GET') {
+      if (failCatalog) return _json({'detail': 'boom'}, 500);
+      final page = int.tryParse(request.url.queryParameters['page'] ?? '') ?? 1;
+      final start = (page - 1) * 12;
+      final end = (start + 12).clamp(0, total);
+      return _json({
+        'count': total,
+        'next': end < total
+            ? 'http://pakelagi.test/api/v1/listings/?page=${page + 1}'
+            : null,
+        'previous': null,
+        'results': [for (var i = start; i < end; i++) card(i + 1)],
+      });
+    }
+    if (path == '/api/v1/listings/' && method == 'POST') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if ((body['title'] as String).contains('tolak')) {
+        return _json({
+          'image_url': ['URL gambar tidak bisa dipakai.'],
+        }, 400);
+      }
+      owner = true;
+      return _json({...detail(50), 'title': body['title']}, 201);
+    }
+    final statusMatch = RegExp(r'^/api/v1/listings/(\d+)/status/$')
+        .firstMatch(path);
+    if (statusMatch != null) {
+      status = (jsonDecode(request.body) as Map)['status'] as String;
+      return _json(detail(int.parse(statusMatch.group(1)!)));
+    }
+    final detailMatch = RegExp(r'^/api/v1/listings/(\d+)/$').firstMatch(path);
+    if (detailMatch != null) {
+      final id = int.parse(detailMatch.group(1)!);
+      if (method == 'DELETE') return http.Response('', 204);
+      if (method == 'PATCH') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        return _json({...detail(id), 'title': body['title']});
+      }
+      if (id == 404) {
+        return _json({'detail': 'No Listing matches the given query.'}, 404);
+      }
+      return _json(detail(id));
+    }
+    if (path == '/api/v1/listings/locations/') {
+      return _json({
+        'query': request.url.queryParameters['city'],
+        'status': 'ok',
+        'results': [
+          {
+            'title': 'Depok',
+            'subtitle': 'Jawa Barat',
+            'city': 'Kota Depok, Jawa Barat',
+            'lat': '-6.402484',
+            'lon': '106.794243',
+          },
+        ],
+        'attribution': 'Data lokasi © OpenStreetMap contributors',
+      });
+    }
+    return _json({'detail': 'Not found.'}, 404);
+  }
+}
