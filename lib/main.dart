@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
+import 'listings/services/listing_service.dart';
 import 'screens/main_shell.dart';
 
 void main() => runApp(const MyApp());
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.listingService});
+
+  /// Diisi test dengan backend palsu; aplikasi memakai API PWS.
+  final ListingService? listingService;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +28,7 @@ class MyApp extends StatelessWidget {
           bodyMedium: TextStyle(color: Color(0xFF1D1A16)),
         ),
       ),
-      home: const MainShell(),
+      home: MainShell(listingService: listingService),
     );
   }
 }

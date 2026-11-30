@@ -1,0 +1,549 @@
+import 'package:flutter/material.dart';
+
+import '../../core/api_session.dart';
+import '../models/listing.dart';
+import '../services/listing_service.dart';
+import '../utils/format.dart';
+import '../widgets/listing_image.dart';
+import '../widgets/listing_style.dart';
+import 'listing_form_page.dart';
+
+/// Halaman detail listing. Mengembalikan `true` lewat `Navigator.pop` kalau
+/// listing diubah atau dihapus, supaya daftar sebelumnya bisa dimuat ulang.
+class ListingDetailPage extends StatefulWidget {
+  const ListingDetailPage({
+    super.key,
+    required this.listingId,
+    required this.service,
+  });
+
+  final int listingId;
+  final ListingService service;
+
+  @override
+  State<ListingDetailPage> createState() => _ListingDetailPageState();
+}
+
+class _ListingDetailPageState extends State<ListingDetailPage> {
+  ListingDetail? _listing;
+  ApiException? _error;
+  bool _loading = true;
+  bool _busy = false;
+  bool _changed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final listing = await widget.service.fetchDetail(widget.listingId);
+      if (!mounted) return;
+      setState(() {
+        _listing = listing;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+      // Saat refresh, data lama tetap tampil; cukup beri tahu errornya.
+      if (_listing != null) _toast(e.message);
+    }
+  }
+
+  void _close() => Navigator.of(context).pop(_changed);
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
+
+  Future<void> _setStatus(String status) async {
+    final listing = _listing;
+    if (listing == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final updated = await widget.service.setStatus(listing.id, status);
+      if (!mounted) return;
+      setState(() {
+        _listing = updated;
+        _changed = true;
+      });
+      _toast(
+        updated.isSold
+            ? 'Listing ditandai terjual.'
+            : 'Listing kembali dijual.',
+      );
+    } on ApiException catch (e) {
+      if (mounted) _toast(e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _edit() async {
+    final listing = _listing;
+    if (listing == null || _busy) return;
+    final updated = await Navigator.of(context).push<ListingDetail>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ListingFormPage(service: widget.service, initial: listing),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    setState(() {
+      _listing = updated;
+      _changed = true;
+    });
+    _toast('Perubahan listing disimpan.');
+  }
+
+  Future<void> _delete() async {
+    final listing = _listing;
+    if (listing == null || _busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus listing?'),
+        content: Text(
+          '"${listing.title}" akan dihapus permanen dan tidak bisa '
+          'dikembalikan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF9A2E22),
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await widget.service.delete(listing.id);
+      if (!mounted) return;
+      _toast('Listing dihapus.');
+      _changed = true;
+      _close();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast(e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Scaffold(body: _body()),
+    );
+  }
+
+  Widget _body() {
+    final listing = _listing;
+    if (_loading && listing == null) {
+      return const _Bare(child: Center(child: CircularProgressIndicator()));
+    }
+    if (listing == null) {
+      final notFound = _error?.statusCode == 404;
+      return _Bare(
+        child: Center(
+          child: ListingMessage(
+            icon: notFound ? Icons.search_off_rounded : Icons.wifi_off_rounded,
+            title: notFound
+                ? 'Listing tidak ditemukan'
+                : 'Gagal memuat listing',
+            message: notFound
+                ? 'Listing ini mungkin sudah dihapus atau disembunyikan.'
+                : _error?.message ?? 'Terjadi kesalahan.',
+            actionLabel: notFound ? null : 'Coba lagi',
+            onAction: notFound ? null : _load,
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight:
+                MediaQuery.sizeOf(context).width.clamp(0.0, 600.0) * 1.05,
+            backgroundColor: const Color(0xFFFBF8F3),
+            leading: Padding(
+              padding: const EdgeInsets.all(8),
+              child: IconButton.filled(
+                tooltip: 'Kembali',
+                style: IconButton.styleFrom(backgroundColor: Colors.white),
+                onPressed: _close,
+                icon: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: ListingColors.ink,
+                ),
+              ),
+            ),
+            flexibleSpace: FlexibleSpaceBar(
+              background: ListingImage(url: listing.imageUrl, radius: 0),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+                  child: _content(listing),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _content(ListingDetail listing) {
+    final posted = formatRelativeTime(listing.createdAt);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!listing.isAvailable) ...[
+          ListingStatusBadge(
+            status: listing.status,
+            label: ListingChoices.statusLabel(listing.status),
+          ),
+          const SizedBox(height: 10),
+        ],
+        Text(
+          formatRupiah(listing.price),
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        Text(listing.title, style: listingTitleStyle.copyWith(fontSize: 24)),
+        if (listing.brand.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            listing.brand,
+            style: const TextStyle(
+              color: ListingColors.muted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _InfoChip(label: 'Kategori', value: listing.category),
+            _InfoChip(label: 'Ukuran', value: listing.size),
+            _InfoChip(label: 'Kondisi', value: listing.condition),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            const Icon(
+              Icons.location_on_outlined,
+              size: 16,
+              color: ListingColors.subtle,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                listing.city,
+                style: const TextStyle(color: ListingColors.muted),
+              ),
+            ),
+          ],
+        ),
+        if (posted.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Icon(
+                Icons.schedule_rounded,
+                size: 16,
+                color: ListingColors.subtle,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Diunggah $posted',
+                style: const TextStyle(color: ListingColors.muted),
+              ),
+            ],
+          ),
+        ],
+        if (listing.isOwner) ...[
+          const SizedBox(height: 20),
+          _ownerPanel(listing),
+        ],
+        if (listing.sustainabilityTags.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          const _Heading('Keberlanjutan'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final tag in listing.sustainabilityTags)
+                Chip(
+                  avatar: const Icon(
+                    Icons.eco_outlined,
+                    size: 16,
+                    color: ListingColors.green,
+                  ),
+                  label: Text(tag),
+                  labelStyle: const TextStyle(
+                    color: ListingColors.green,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  backgroundColor: ListingColors.greenSoft,
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 24),
+        const _Heading('Deskripsi'),
+        const SizedBox(height: 8),
+        Text(
+          listing.description.isEmpty ? '-' : listing.description,
+          style: const TextStyle(height: 1.55),
+        ),
+        const SizedBox(height: 24),
+        const _Heading('Penjual'),
+        const SizedBox(height: 10),
+        _sellerCard(listing.seller),
+      ],
+    );
+  }
+
+  Widget _ownerPanel(ListingDetail listing) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: ListingColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Listing milikmu',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            listing.isHidden
+                ? 'Listing ini disembunyikan moderator, jadi statusnya tidak '
+                      'bisa diubah.'
+                : 'Tandai terjual setelah barang laku supaya tidak muncul '
+                      'lagi di katalog.',
+            style: const TextStyle(color: ListingColors.muted, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (!listing.isHidden)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: ListingColors.ink,
+                  ),
+                  onPressed: _busy
+                      ? null
+                      : () => _setStatus(
+                          listing.isSold
+                              ? ListingChoices.statusAvailable
+                              : ListingChoices.statusSold,
+                        ),
+                  icon: Icon(
+                    listing.isSold
+                        ? Icons.replay_rounded
+                        : Icons.check_circle_outline,
+                    size: 18,
+                  ),
+                  label: Text(listing.isSold ? 'Jual lagi' : 'Tandai terjual'),
+                ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _edit,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Ubah'),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF9A2E22),
+                ),
+                onPressed: _busy ? null : _delete,
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: const Text('Hapus'),
+              ),
+            ],
+          ),
+          if (_busy) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(minHeight: 2),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _sellerCard(ListingSeller seller) {
+    final initial = seller.displayName.trim().isEmpty
+        ? '?'
+        : seller.displayName.trim()[0].toUpperCase();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: ListingColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: ListingColors.brandSoft,
+                foregroundColor: ListingColors.brand,
+                child: Text(
+                  initial,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      seller.displayName,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      '${seller.activeListings} listing aktif',
+                      style: const TextStyle(
+                        color: ListingColors.muted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Pakelagi adalah platform listing. Hubungi penjual lewat profilnya; '
+            'pembayaran dan serah terima dilakukan di luar aplikasi.',
+            style: TextStyle(
+              color: ListingColors.muted,
+              fontSize: 12,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Scaffold sederhana dengan tombol kembali, untuk keadaan loading/error.
+class _Bare extends StatelessWidget {
+  const _Bare({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Column(
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: IconButton(
+            tooltip: 'Kembali',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    ),
+  );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+  );
+}
+
+class _InfoChip extends StatelessWidget {
+  const _InfoChip({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(
+      color: ListingColors.surface,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 11, color: ListingColors.muted),
+        ),
+        Text(
+          value.isEmpty ? '-' : value,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+      ],
+    ),
+  );
+}
