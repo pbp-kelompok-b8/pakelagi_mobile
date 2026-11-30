@@ -75,6 +75,17 @@ class ListingService {
     ),
   );
 
+  /// Jumlah listing tersedia per kategori. Endpoint publik, tanpa paginasi.
+  Future<List<CategoryCount>> fetchCategories() async {
+    final data = await session.getJson('categories/');
+    if (data is! List) return const [];
+    return [
+      for (final item in data)
+        if (item is Map)
+          CategoryCount.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  }
+
   Future<LocationSearchResult> searchLocations(String city) async {
     final data = await session.getJson(
       'listings/locations/',

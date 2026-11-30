@@ -1,10 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../core/api_session.dart';
+import '../listings/models/listing.dart';
+import '../listings/models/listing_filter.dart';
+import '../listings/screens/listing_detail_page.dart';
+import '../listings/services/listing_service.dart';
+import '../listings/utils/format.dart';
+import '../listings/widgets/listing_image.dart';
+import '../listings/widgets/listing_style.dart';
+
 const _ink = Color(0xFF1D1A16);
 const _brand = Color(0xFFB04B25);
 const _muted = Color(0xFF645C52);
 const _border = Color(0xFFDDD4C5);
 const _green = Color(0xFF1F4535);
+
+/// Kota untuk bagian "Pilihan di Bandung". Nilainya harus sama persis dengan
+/// kolom `city` di backend karena filter kota memakai `iexact`.
+const _featuredCity = 'Kota Bandung, Jawa Barat';
+const _featuredCityLabel = 'Bandung';
 const _categories = [
   'Semua',
   'Top',
@@ -14,73 +28,24 @@ const _categories = [
   'Modest Wear',
 ];
 
-class _Product {
-  const _Product(
-    this.name,
-    this.price,
-    this.condition,
-    this.city,
-    this.image, {
-    this.isNew = false,
-  });
-
-  final String name, price, condition, city, image;
-  final bool isNew;
-}
-
-const _newProducts = [
-  _Product(
-    'Wool-blend oversized coat',
-    'Rp285.000',
-    'M · Like New',
-    'Bandung',
-    'coat',
-    isNew: true,
-  ),
-  _Product('Linen midi dress', 'Rp145.000', 'S · Good', 'Bandung', 'dress'),
-  _Product(
-    'Relaxed poplin shirt',
-    'Rp95.000',
-    'L · Like New',
-    'Surabaya',
-    'shirt',
-    isNew: true,
-  ),
-  _Product(
-    'Tailored wide-leg trousers',
-    'Rp120.000',
-    'M · Good',
-    'Yogyakarta',
-    'trousers',
-  ),
-];
-const _nearProducts = [
-  _Product('Knit top blush', 'Rp110.000', 'S · Fair', 'Bandung', 'knit'),
-  _Product(
-    'Heavyweight organic tee',
-    'Rp75.000',
-    'M · Like New',
-    'Bandung',
-    'tee',
-  ),
-  _Product(
-    'Oversized knit cardigan',
-    'Rp240.000',
-    'Free Size · Like New',
-    'Bandung',
-    'coat',
-  ),
-];
-
-/// UI-only preview: selections and favourites are kept locally, without an API.
+/// Beranda. Listing, jumlah kategori, dan harga banner diambil dari API DRF
+/// di PWS (`/api/v1/listings/` dan `/api/v1/categories/`). Tombol favorit
+/// dan kartu jurnal masih lokal sampai modul Favorit dan Jurnal terhubung.
 class BerandaPage extends StatefulWidget {
   const BerandaPage({
     super.key,
+    required this.service,
+    required this.onBrowse,
     required this.onOpenFavorites,
     required this.onOpenCatalog,
     required this.onOpenJournal,
     required this.onOpenSell,
   });
+
+  final ListingService service;
+
+  /// Buka tab Katalog dengan pencarian atau filter tertentu.
+  final ValueChanged<ListingFilter> onBrowse;
 
   final VoidCallback onOpenFavorites;
   final VoidCallback onOpenCatalog;
@@ -94,7 +59,138 @@ class BerandaPage extends StatefulWidget {
 class _BerandaPageState extends State<BerandaPage> {
   String _category = 'Semua';
 
-  final Set<String> _favourites = {};
+  // Favorit masih lokal (belum tersambung ke modul Favorit), per id listing.
+  final Set<int> _favourites = {};
+
+  List<Listing> _latest = const [];
+  bool _latestLoading = true;
+  ApiException? _latestError;
+  int _latestRequest = 0;
+
+  List<Listing> _featured = const [];
+  bool _featuredLoading = true;
+  ApiException? _featuredError;
+
+  Map<String, int> _categoryCounts = const {};
+  int? _cheapestOuterwear;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAll();
+  }
+
+  Future<void> _loadAll() => Future.wait([
+    _loadLatest(),
+    _loadFeatured(),
+    _loadCategoryCounts(),
+    _loadCheapestOuterwear(),
+  ]);
+
+  String get _categoryValue => _category == 'Semua' ? '' : _category;
+
+  /// Empat listing terbaru, mengikuti chip kategori yang dipilih.
+  Future<void> _loadLatest() async {
+    final request = ++_latestRequest;
+    setState(() {
+      _latestLoading = true;
+      _latestError = null;
+    });
+    try {
+      final page = await widget.service.fetchCatalog(
+        ListingFilter(category: _categoryValue),
+      );
+      if (!mounted || request != _latestRequest) return;
+      setState(() {
+        _latest = page.results.take(4).toList();
+        _latestLoading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted || request != _latestRequest) return;
+      setState(() {
+        _latest = const [];
+        _latestError = e;
+        _latestLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadFeatured() async {
+    setState(() {
+      _featuredLoading = true;
+      _featuredError = null;
+    });
+    try {
+      final page = await widget.service.fetchCatalog(
+        const ListingFilter(city: _featuredCity),
+      );
+      if (!mounted) return;
+      setState(() {
+        _featured = page.results.take(6).toList();
+        _featuredLoading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _featured = const [];
+        _featuredError = e;
+        _featuredLoading = false;
+      });
+    }
+  }
+
+  // Dua data pelengkap di bawah ini boleh gagal diam-diam: tampilan cukup
+  // jatuh ke teks tanpa angka.
+  Future<void> _loadCategoryCounts() async {
+    try {
+      final categories = await widget.service.fetchCategories();
+      if (!mounted) return;
+      setState(
+        () => _categoryCounts = {for (final c in categories) c.value: c.count},
+      );
+    } on ApiException {
+      // Biarkan jumlah kosong.
+    }
+  }
+
+  Future<void> _loadCheapestOuterwear() async {
+    try {
+      final page = await widget.service.fetchCatalog(
+        const ListingFilter(
+          category: 'Outerwear',
+          sort: ListingSort.hargaTerendah,
+        ),
+      );
+      if (!mounted || page.results.isEmpty) return;
+      setState(() => _cheapestOuterwear = page.results.first.price);
+    } on ApiException {
+      // Banner memakai kalimat tanpa harga.
+    }
+  }
+
+  void _selectCategory(String label) {
+    if (label == _category) return;
+    setState(() => _category = label);
+    _loadLatest();
+  }
+
+  Future<void> _openListing(Listing listing) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ListingDetailPage(listingId: listing.id, service: widget.service),
+      ),
+    );
+    if (changed == true && mounted) _loadAll();
+  }
+
+  void _search(String text) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    widget.onBrowse(
+      ListingFilter(query: text.trim(), category: _categoryValue),
+    );
+  }
 
   void _preview(String title) {
     ScaffoldMessenger.of(context)
@@ -115,44 +211,56 @@ class _BerandaPageState extends State<BerandaPage> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(child: _header()),
-              SliverToBoxAdapter(child: _hero()),
-              SliverToBoxAdapter(child: _categoryChips()),
-              SliverToBoxAdapter(child: _banner()),
-              SliverToBoxAdapter(
-                child: _sectionHeading(
-                  'Baru masuk',
-                  subtitle: 'Diunggah minggu ini di sekitarmu',
-                  onViewAll: widget.onOpenCatalog,
+          child: RefreshIndicator(
+            onRefresh: _loadAll,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(child: _header()),
+                SliverToBoxAdapter(child: _hero()),
+                SliverToBoxAdapter(child: _categoryChips()),
+                SliverToBoxAdapter(child: _banner()),
+                SliverToBoxAdapter(
+                  child: _sectionHeading(
+                    'Baru masuk',
+                    subtitle: _category == 'Semua'
+                        ? 'Listing terbaru dari penjual Pakelagi'
+                        : 'Listing $_category terbaru',
+                    onViewAll: () => widget.onBrowse(
+                      ListingFilter(category: _categoryValue),
+                    ),
+                  ),
                 ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                sliver: SliverLayoutBuilder(
-                  builder: (context, constraints) {
-                    final width = (constraints.crossAxisExtent - 16) / 2;
-                    return SliverGrid(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 16,
-                        mainAxisSpacing: 24,
-                        mainAxisExtent: width * 1.25 + 164,
-                      ),
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) => _productCard(_newProducts[index]),
-                        childCount: _newProducts.length,
-                      ),
-                    );
-                  },
-                ),
-              ),
-              SliverToBoxAdapter(child: _exploreCategories()),
-              SliverToBoxAdapter(child: _nearby()),
-              SliverToBoxAdapter(child: _journal()),
-              SliverToBoxAdapter(child: _sellBanner()),
-            ],
+                if (_latest.isEmpty)
+                  SliverToBoxAdapter(child: _latestStatus())
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    sliver: SliverLayoutBuilder(
+                      builder: (context, constraints) {
+                        final width = (constraints.crossAxisExtent - 16) / 2;
+                        return SliverGrid(
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 24,
+                                mainAxisExtent: width * 1.25 + 164,
+                              ),
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) => _productCard(_latest[index]),
+                            childCount: _latest.length,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                SliverToBoxAdapter(child: _exploreCategories()),
+                SliverToBoxAdapter(child: _nearby()),
+                SliverToBoxAdapter(child: _journal()),
+                SliverToBoxAdapter(child: _sellBanner()),
+              ],
+            ),
           ),
         ),
       ),
@@ -223,7 +331,8 @@ class _BerandaPageState extends State<BerandaPage> {
         ),
         const SizedBox(height: 16),
         TextField(
-          onSubmitted: (_) => _preview('Pencarian'),
+          onSubmitted: _search,
+          textInputAction: TextInputAction.search,
           style: const TextStyle(fontSize: 14),
           decoration: InputDecoration(
             hintText: 'Cari judul atau brand',
@@ -281,7 +390,7 @@ class _BerandaPageState extends State<BerandaPage> {
           color: selected ? _ink : Colors.white,
           radius: 999,
           border: selected ? null : _border,
-          onTap: () => setState(() => _category = label),
+          onTap: () => _selectCategory(label),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Center(
@@ -341,8 +450,11 @@ class _BerandaPageState extends State<BerandaPage> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      'Outerwear hangat, mulai Rp85.000',
+                    Text(
+                      _cheapestOuterwear == null
+                          ? 'Outerwear hangat untuk musim hujan'
+                          : 'Outerwear hangat, mulai '
+                                '${formatRupiah(_cheapestOuterwear!)}',
                       style: TextStyle(
                         fontFamily: 'Fraunces',
                         fontSize: 26,
@@ -354,10 +466,9 @@ class _BerandaPageState extends State<BerandaPage> {
                     ),
                     const SizedBox(height: 16),
                     _TapSurface(
-                      onTap: () {
-                        setState(() => _category = 'Outerwear');
-                        _preview('Koleksi outerwear');
-                      },
+                      onTap: () => widget.onBrowse(
+                        const ListingFilter(category: 'Outerwear'),
+                      ),
                       color: Colors.white,
                       radius: 999,
                       child: const Padding(
@@ -454,11 +565,48 @@ class _BerandaPageState extends State<BerandaPage> {
     ),
   );
 
-  Widget _productCard(_Product product) {
-    final saved = _favourites.contains(product.name);
+  /// Status grid "Baru masuk" saat belum ada kartu: loading, error, kosong.
+  Widget _latestStatus() {
+    if (_latestLoading) {
+      return const SizedBox(
+        height: 240,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_latestError != null) {
+      return ListingMessage(
+        icon: Icons.wifi_off_rounded,
+        title: 'Listing gagal dimuat',
+        message: _latestError!.message,
+        actionLabel: 'Coba lagi',
+        onAction: _loadLatest,
+      );
+    }
+    return ListingMessage(
+      icon: Icons.checkroom_outlined,
+      title: _category == 'Semua'
+          ? 'Belum ada listing'
+          : 'Belum ada listing $_category',
+      message: 'Listing baru akan muncul di sini begitu dipasang penjual.',
+    );
+  }
+
+  /// Listing diunggah dalam 7 hari terakhir.
+  static bool _isNew(Listing listing) {
+    final created = listing.createdAt;
+    if (created == null) return false;
+    return DateTime.now().difference(created).inDays < 7;
+  }
+
+  Widget _productCard(Listing listing) {
+    final saved = _favourites.contains(listing.id);
+    final details = [
+      listing.size,
+      listing.condition,
+    ].where((part) => part.isNotEmpty).join(' · ');
     return _TapSurface(
       radius: 20,
-      onTap: () => _preview(product.name),
+      onTap: () => _openListing(listing),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -467,14 +615,8 @@ class _BerandaPageState extends State<BerandaPage> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Image.asset(
-                    'assets/images/${product.image}.jpg',
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                if (product.isNew)
+                ListingImage(url: listing.imageUrl),
+                if (_isNew(listing))
                   Positioned(
                     left: 8,
                     top: 8,
@@ -510,8 +652,8 @@ class _BerandaPageState extends State<BerandaPage> {
                       ),
                       onPressed: () => setState(() {
                         saved
-                            ? _favourites.remove(product.name)
-                            : _favourites.add(product.name);
+                            ? _favourites.remove(listing.id)
+                            : _favourites.add(listing.id);
                       }),
                       icon: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 180),
@@ -536,7 +678,7 @@ class _BerandaPageState extends State<BerandaPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  product.price,
+                  formatRupiah(listing.price),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
@@ -545,14 +687,16 @@ class _BerandaPageState extends State<BerandaPage> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  product.name,
+                  listing.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 14, height: 1.5),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  product.condition,
+                  details,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, color: _muted),
                 ),
                 const SizedBox(height: 5),
@@ -566,7 +710,8 @@ class _BerandaPageState extends State<BerandaPage> {
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        product.city,
+                        listing.city,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 12,
@@ -586,11 +731,11 @@ class _BerandaPageState extends State<BerandaPage> {
 
   Widget _exploreCategories() {
     const items = [
-      ('Outerwear', '38 item', 'coat'),
-      ('Dress', '47 item', 'dress'),
-      ('Top', '64 item', 'shirt'),
-      ('Bottom', '51 item', 'trousers'),
-      ('Modest Wear', '29 item', 'knit'),
+      ('Outerwear', 'coat'),
+      ('Dress', 'dress'),
+      ('Top', 'shirt'),
+      ('Bottom', 'trousers'),
+      ('Modest Wear', 'knit'),
     ];
     return Padding(
       padding: const EdgeInsets.only(top: 28),
@@ -606,15 +751,13 @@ class _BerandaPageState extends State<BerandaPage> {
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
-                final (name, count, image) = items[index];
+                final (name, image) = items[index];
+                final count = _categoryCounts[name];
                 return SizedBox(
                   width: 180,
                   child: _TapSurface(
                     radius: 20,
-                    onTap: () {
-                      setState(() => _category = name);
-                      _preview(name);
-                    },
+                    onTap: () => widget.onBrowse(ListingFilter(category: name)),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -644,14 +787,16 @@ class _BerandaPageState extends State<BerandaPage> {
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  count,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: _muted,
+                                if (count != null) ...[
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '$count item',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: _muted,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ],
                             ),
                           ),
@@ -668,26 +813,42 @@ class _BerandaPageState extends State<BerandaPage> {
     );
   }
 
+  // Aplikasi belum tahu lokasi pengguna, jadi bagian ini menampilkan listing
+  // dari satu kota pilihan dan tidak mengaku "dekat kamu".
   Widget _nearby() => Padding(
     padding: const EdgeInsets.only(top: 28),
     child: Column(
       children: [
         _sectionHeading(
-          'Dekat kamu · Bandung',
-          subtitle: 'Serah terima lebih mudah',
-          onViewAll: widget.onOpenCatalog,
+          'Pilihan di $_featuredCityLabel',
+          subtitle: 'Serah terima lebih mudah di kota yang sama',
+          onViewAll: () =>
+              widget.onBrowse(const ListingFilter(city: _featuredCity)),
         ),
         const SizedBox(height: 16),
         SizedBox(
           height: 345,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            scrollDirection: Axis.horizontal,
-            itemCount: _nearProducts.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 16),
-            itemBuilder: (context, index) =>
-                SizedBox(width: 167, child: _productCard(_nearProducts[index])),
-          ),
+          child: _featured.isEmpty
+              ? Center(
+                  child: _featuredLoading
+                      ? const CircularProgressIndicator()
+                      : Text(
+                          _featuredError?.message ??
+                              'Belum ada listing di $_featuredCityLabel.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: _muted),
+                        ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _featured.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 16),
+                  itemBuilder: (context, index) => SizedBox(
+                    width: 167,
+                    child: _productCard(_featured[index]),
+                  ),
+                ),
         ),
       ],
     ),
@@ -841,8 +1002,8 @@ class _BerandaPageState extends State<BerandaPage> {
                             ? const Color(0xFFFCEFE8)
                             : Colors.white,
                         onPressed: () {
-                          setState(() => _category = label);
                           Navigator.pop(context);
+                          _selectCategory(label);
                         },
                       ),
                     )

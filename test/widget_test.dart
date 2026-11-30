@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pakelagi_mobile/main.dart';
 
+import 'listings/fake_listing_api.dart';
+
 void main() {
   testWidgets('Beranda renders and local interactions work', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp(listingService: FakeListingApi().service));
     await tester.pumpAndSettle();
 
     expect(find.text('Baru masuk'), findsOneWidget);
@@ -46,7 +48,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp(listingService: FakeListingApi().service));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Katalog'));
@@ -106,7 +108,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp(listingService: FakeListingApi().service));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(

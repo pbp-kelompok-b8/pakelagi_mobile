@@ -28,11 +28,15 @@ class FakeListingApi {
   Iterable<http.Request> requestsTo(String path, [String method = 'GET']) =>
       requests.where((r) => r.url.path == path && r.method == method);
 
-  static Map<String, dynamic> card(int id, {String status = 'Available'}) => {
+  static Map<String, dynamic> card(
+    int id, {
+    String status = 'Available',
+    String? category,
+  }) => {
     'id': id,
-    'title': 'Kemeja flanel $id',
+    'title': category == null ? 'Kemeja flanel $id' : '$category pilihan $id',
     'brand': 'Uniqlo',
-    'category': 'Top',
+    'category': category ?? 'Top',
     'size': 'M',
     'condition': 'Good',
     'price': 85000 + id,
@@ -115,8 +119,28 @@ class FakeListingApi {
             ? 'http://pakelagi.test/api/v1/listings/?page=${page + 1}'
             : null,
         'previous': null,
-        'results': [for (var i = start; i < end; i++) card(i + 1)],
+        'results': [
+          for (var i = start; i < end; i++)
+            card(i + 1, category: request.url.queryParameters['category']),
+        ],
       });
+    }
+    if (path == '/api/v1/categories/') {
+      return _json([
+        for (final (value, count) in [
+          ('Top', 10),
+          ('Bottom', 10),
+          ('Dress', 7),
+          ('Outerwear', 12),
+          ('Modest Wear', 0),
+        ])
+          {
+            'value': value,
+            'label': value,
+            'slug': value.toLowerCase(),
+            'count': count,
+          },
+      ]);
     }
     if (path == '/api/v1/listings/' && method == 'POST') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;

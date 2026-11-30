@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
@@ -12,9 +13,13 @@ import 'listing_detail_page.dart';
 /// Tab Katalog: daftar listing `Available` dari `GET /api/v1/listings/`
 /// dengan pencarian, filter, pengurutan, dan infinite scroll.
 class ListingCatalogPage extends StatefulWidget {
-  const ListingCatalogPage({super.key, required this.service});
+  const ListingCatalogPage({super.key, required this.service, this.request});
 
   final ListingService service;
+
+  /// Filter yang diminta halaman lain (misalnya kategori dari Beranda).
+  /// Setiap nilai baru langsung diterapkan ke katalog.
+  final ValueListenable<ListingFilter?>? request;
 
   @override
   State<ListingCatalogPage> createState() => _ListingCatalogPageState();
@@ -41,11 +46,25 @@ class _ListingCatalogPageState extends State<ListingCatalogPage> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    widget.request?.addListener(_onRequest);
+    final requested = widget.request?.value;
+    if (requested != null) {
+      _filter = requested;
+      _search.text = requested.query;
+    }
     _reload();
+  }
+
+  void _onRequest() {
+    final requested = widget.request?.value;
+    if (requested == null || !mounted) return;
+    _search.text = requested.query;
+    _applyFilter(requested);
   }
 
   @override
   void dispose() {
+    widget.request?.removeListener(_onRequest);
     _search.dispose();
     _scroll.dispose();
     super.dispose();

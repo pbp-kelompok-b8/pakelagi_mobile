@@ -244,6 +244,26 @@ class ListingPage {
   final Map<String, int> counts;
 }
 
+/// Jumlah listing `Available` per kategori dari `GET /api/v1/categories/`.
+class CategoryCount {
+  const CategoryCount({
+    required this.value,
+    required this.label,
+    required this.count,
+  });
+
+  factory CategoryCount.fromJson(Map<String, dynamic> json) => CategoryCount(
+    value: _toText(json['value']),
+    label: _toText(json['label']),
+    count: _toInt(json['count']),
+  );
+
+  /// Nilai untuk filter `category` (bukan `slug`).
+  final String value;
+  final String label;
+  final int count;
+}
+
 /// Saran lokasi dari `GET listings/locations/` (Nominatim).
 class LocationSuggestion {
   const LocationSuggestion({
