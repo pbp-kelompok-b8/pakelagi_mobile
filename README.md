@@ -2,7 +2,7 @@
 
 Aplikasi mobile Flutter untuk Pakelagi, platform yang membantu masyarakat Indonesia menemukan dan memasang listing pakaian *preloved*. Aplikasi web Pakelagi menjadi layanan backend dan pengelolaan data bersama.
 
-> **Status:** semua modul sudah bisa dibuka dari aplikasi. Modul **Clothing Listings** (tab Katalog dan Jual) sudah terhubung ke API DRF di PWS. Beranda dan Jurnal masih memakai data contoh lokal; halaman modul lain masih kerangka navigasi.
+> **Status:** semua modul sudah bisa dibuka dari aplikasi. Modul **Clothing Listings** (tab Katalog dan Jual, serta listing di Beranda) sudah terhubung ke API DRF di PWS. Jurnal masih memakai data contoh lokal; halaman modul lain masih kerangka navigasi.
 
 ---
 
@@ -49,7 +49,7 @@ Listing pakaian dengan katalog, pencarian judul/brand, filter kategori/ukuran/ko
 - **Detail:** foto, harga, atribut, tag keberlanjutan, deskripsi, dan ringkasan penjual. Pemilik bisa mengubah, menandai terjual/dijual lagi, dan menghapus listing.
 - **Jual:** tamu diminta masuk; member berprofil lengkap melihat "Listing saya" per status dan bisa memasang listing baru. Form mengikuti `ListingForm` web, termasuk saran kota dari Nominatim.
 
-Kartu dan filter Beranda masih memakai data contoh lokal.
+- **Beranda:** "Baru masuk" berisi 4 listing terbaru dari API dan ikut tersaring chip kategori; banner Outerwear menampilkan harga termurah dari API; kartu "Jelajahi kategori" memakai jumlah dari `GET /api/v1/categories/`; bagian "Pilihan di Bandung" memakai filter kota. Kotak cari, "Lihat koleksi", kartu kategori, dan "Lihat semua" membuka tab Katalog dengan filter yang sesuai.
 
 ### 2. User Profiles — Victoriano Iman Santosa (`2506544353`)
 
@@ -155,7 +155,7 @@ Secara default aplikasi memakai backend PWS. Untuk server Django lokal dari emul
 flutter run --dart-define=PAKELAGI_API_URL=http://10.0.2.2:8000
 ```
 
-Tanpa koneksi, Katalog dan Jual menampilkan pesan error dengan tombol coba lagi, dan halaman lain tetap bisa dipakai. Gunakan bottom navigation untuk berpindah antara Beranda, Katalog, Jual, Jurnal, dan Akun. Buka Favorit lewat ikon hati di Beranda dan Laporan lewat Akun.
+Tanpa koneksi, Beranda, Katalog, dan Jual menampilkan pesan error dengan tombol coba lagi, dan halaman lain tetap bisa dipakai. Gunakan bottom navigation untuk berpindah antara Beranda, Katalog, Jual, Jurnal, dan Akun. Buka Favorit lewat ikon hati di Beranda dan Laporan lewat Akun.
 
 ### Membuat APK Android (opsional)
 
@@ -173,7 +173,7 @@ APK hasil build secara default berada di `build/app/outputs/flutter-apk/app-rele
 - Navigasi utama dan kerangka halaman: `lib/screens/main_shell.dart`.
 - Klien API bersama: `lib/core/api_config.dart` (alamat backend) dan `lib/core/api_session.dart` (sesi, CSRF, error).
 - Modul listing: `lib/listings/` (`models/`, `services/listing_service.dart`, `screens/`, `widgets/`). Test ada di `test/listings/` dan memakai backend palsu, jadi tidak butuh internet.
-- Beranda (`lib/screens/beranda_page.dart`) dan Jurnal (`lib/sustainable_guides/screens/jurnal_page.dart`) menampilkan data contoh lokal. Sebagian aksi di dalam halaman masih berupa pratinjau.
+- Beranda (`lib/screens/beranda_page.dart`) mengambil listing dari API lewat `ListingService`; tombol favorit, notifikasi, dan kartu jurnal di dalamnya masih lokal. Jurnal (`lib/sustainable_guides/screens/jurnal_page.dart`) masih menampilkan data contoh lokal.
 - Asset gambar dan font aplikasi berada di direktori `assets/`.
 
 ---
