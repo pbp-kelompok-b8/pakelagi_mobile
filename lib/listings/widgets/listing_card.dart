@@ -12,6 +12,7 @@ class ListingCard extends StatelessWidget {
     required this.listing,
     required this.onTap,
     this.showStatus = false,
+    this.favoriteButton,
   });
 
   final Listing listing;
@@ -19,6 +20,9 @@ class ListingCard extends StatelessWidget {
 
   /// Tampilkan label status di atas gambar (dipakai di "Listing saya").
   final bool showStatus;
+
+  /// Tombol hati di pojok kanan atas gambar (modul Favorit), opsional.
+  final Widget? favoriteButton;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +60,8 @@ class ListingCard extends StatelessWidget {
                           label: ListingChoices.statusLabel(listing.status),
                         ),
                       ),
+                    if (favoriteButton != null)
+                      Positioned(right: 8, top: 8, child: favoriteButton!),
                   ],
                 ),
               ),
