@@ -39,6 +39,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'david');
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.pumpAndSettle();
 
@@ -181,11 +182,12 @@ void main() {
 
     await tester.tap(find.byTooltip('Simpan ke favorit'));
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke Pakelagi'), findsOneWidget);
+    expect(find.text('Selamat datang kembali.'), findsOneWidget);
     expect(api.requestsTo('/api/v1/favorites/', 'POST'), isEmpty);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'david');
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.pumpAndSettle();
 
@@ -211,6 +213,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'david');
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.pumpAndSettle();
 

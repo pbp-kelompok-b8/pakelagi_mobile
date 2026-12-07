@@ -22,14 +22,9 @@ Future<void> _pumpSell(WidgetTester tester, FakeListingApi api) async {
 Future<void> _login(WidgetTester tester) async {
   await tester.tap(find.text('Masuk'));
   await tester.pumpAndSettle();
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Username'),
-    'nugraha',
-  );
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Kata sandi'),
-    'rahasia',
-  );
+  await tester.enterText(find.byType(TextFormField).first, 'nugraha');
+  await tester.enterText(find.byType(TextFormField).last, 'rahasia');
+  await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
   await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
   await tester.pumpAndSettle();
 }
@@ -72,6 +67,9 @@ void main() {
     final api = FakeListingApi()..profileComplete = false;
     await _pumpSell(tester, api);
     await _login(tester);
+    expect(find.text('Lengkapi profil'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     expect(find.text('Lengkapi profil dulu'), findsOneWidget);
     await tester.tap(find.text('Sudah, cek lagi'));

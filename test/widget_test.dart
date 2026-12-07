@@ -66,10 +66,10 @@ void main() {
     // Favorit tersimpan di server, jadi guest diminta masuk dulu.
     await tester.tap(find.byTooltip('Simpan ke favorit').first);
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke Pakelagi'), findsOneWidget);
-    await tester.tapAt(const Offset(195, 20)); // tutup sheet
+    expect(find.text('Selamat datang kembali.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup'));
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke Pakelagi'), findsNothing);
+    expect(find.text('Selamat datang kembali.'), findsNothing);
     expect(find.byTooltip('Hapus dari favorit'), findsNothing);
 
     await tester.scrollUntilVisible(
