@@ -5,11 +5,11 @@ import 'login_page.dart';
 import 'register_page.dart';
 
 /// Hanya tujuan lokal bertipe callback; tidak menavigasi ke URL `next` server.
-Future<void> openAuthentication(
+Future<bool?> openAuthentication(
   BuildContext context,
   ApiSession session, {
   bool register = false,
-}) => Navigator.of(context).push<void>(
+}) => Navigator.of(context).push<bool>(
   MaterialPageRoute(
     builder: (_) => _AuthenticationFlow(session: session, register: register),
   ),
@@ -29,12 +29,19 @@ class _AuthenticationFlowState extends State<_AuthenticationFlow> {
 
   void _complete() {
     if (widget.session.profileComplete) {
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
     } else {
-      Navigator.of(context).pushReplacement<void, void>(
-        MaterialPageRoute(builder: (_) => const ProfileOnboardingNotice()),
-      );
+      _onboard();
     }
+  }
+
+  Future<void> _onboard() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const ProfileOnboardingNotice()),
+    );
+    if (!mounted) return;
+    Navigator.of(context)
+        .pop(widget.session.isLoggedIn && widget.session.profileComplete);
   }
 
   @override

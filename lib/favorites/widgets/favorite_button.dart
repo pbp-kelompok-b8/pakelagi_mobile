@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
+import '../../screens/authentication_flow.dart';
 import '../../listings/widgets/listing_login_sheet.dart';
 import '../../listings/widgets/listing_style.dart';
 import '../favorites_store.dart';
@@ -11,17 +12,16 @@ Future<bool> ensureFavoriteAccess(
   BuildContext context,
   ApiSession session,
 ) async {
-  final messenger = ScaffoldMessenger.maybeOf(context);
   if (!session.isLoggedIn) {
-    await showListingLoginSheet(context, session);
-    if (!session.isLoggedIn) return false;
+    final ready = await showListingLoginSheet(context, session);
+    if (!context.mounted || ready != true || !session.isLoggedIn) return false;
   }
   if (!session.profileComplete) {
-    _toast(
-      messenger,
-      'Lengkapi profil (nama tampilan) dulu sebelum menyimpan favorit.',
+    if (!context.mounted) return false;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const ProfileOnboardingNotice()),
     );
-    return false;
+    return context.mounted && session.isLoggedIn && session.profileComplete;
   }
   return true;
 }
