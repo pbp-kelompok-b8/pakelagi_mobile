@@ -18,12 +18,8 @@ void main() {
     expect(find.text('Masuk'), findsOneWidget);
     await tester.tap(find.text('Daftar akun baru'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Daftar akun baru — pratinjau tampilan saja.'),
-      findsOneWidget,
-    );
-    ScaffoldMessenger.of(tester.element(find.text('Masuk')))
-        .hideCurrentSnackBar();
+    expect(find.text('Mulai pakai lagi.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup'));
     await tester.pumpAndSettle();
     final accountScroll = find.descendant(
       of: find.byKey(const PageStorageKey('akun-guest')),
