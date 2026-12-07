@@ -51,6 +51,8 @@ Listing pakaian dengan katalog, pencarian judul/brand, filter kategori/ukuran/ko
 
 - **Beranda:** "Baru masuk" berisi 4 listing terbaru dari API dan ikut tersaring chip kategori; banner Outerwear menampilkan harga termurah dari API; kartu "Jelajahi kategori" memakai jumlah dari `GET /api/v1/categories/`; bagian "Pilihan di Bandung" memakai filter kota. Kotak cari, "Lihat koleksi", kartu kategori, dan "Lihat semua" membuka tab Katalog dengan filter yang sesuai.
 
+AI Disclosure modul ini: [`docs/feat/listings/AI-disclosure.md`](docs/feat/listings/AI-disclosure.md).
+
 ### 2. User Profiles — Victoriano Iman Santosa (`2506544353`)
 
 Profil member terhubung satu-ke-satu dengan akun Django. Cakupannya onboarding, display name, bio, kota umum, kontak, dan etalase listing publik. Kontak penjual dibatasi untuk pengguna yang memenuhi aturan akses.
