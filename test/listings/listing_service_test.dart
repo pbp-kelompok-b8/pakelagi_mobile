@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pakelagi_mobile/core/api_session.dart';
+
+import '../core/authentication_fixture.dart';
+
 import 'package:pakelagi_mobile/listings/models/listing.dart';
 import 'package:pakelagi_mobile/listings/models/listing_filter.dart';
 import 'package:pakelagi_mobile/listings/models/listing_input.dart';
@@ -211,17 +214,10 @@ void main() {
       expect(page.hasNext, isFalse);
     });
 
-    test('ubah status dan hapus memakai CSRF', () async {
+    test('ubah status dan hapus memakai token', () async {
       final requests = <http.Request>[];
-      final service = _service((request) async {
+      final session = authenticatedSession((request) async {
         requests.add(request);
-        if (request.url.path == '/accounts/login/') {
-          return http.Response(
-            '',
-            200,
-            headers: {'set-cookie': 'csrftoken=t1; Path=/'},
-          );
-        }
         if (request.method == 'DELETE') return http.Response('', 204);
         return http.Response(
           jsonEncode({..._detailJson, 'status': 'Sold', 'is_owner': true}),
@@ -229,27 +225,22 @@ void main() {
         );
       });
 
+      await session.login('nina', 'sandi');
+      final service = ListingService(session);
       final sold = await service.setStatus(1, ListingChoices.statusSold);
       await service.delete(1);
 
       expect(sold.isSold, isTrue);
-      expect(requests[1].method, 'POST');
-      expect(requests[1].url.path, '/api/v1/listings/1/status/');
-      expect(jsonDecode(requests[1].body), {'status': 'Sold'});
-      expect(requests[1].headers['X-CSRFToken'], 't1');
-      expect(requests[2].method, 'DELETE');
-      expect(requests[2].headers['X-CSRFToken'], 't1');
+      expect(requests[0].method, 'POST');
+      expect(requests[0].url.path, '/api/v1/listings/1/status/');
+      expect(jsonDecode(requests[0].body), {'status': 'Sold'});
+      expect(requests[0].headers['Authorization'], 'Token test-token');
+      expect(requests[1].method, 'DELETE');
+      expect(requests[1].headers['Authorization'], 'Token test-token');
     });
 
     test('status 409 diteruskan sebagai ApiException', () async {
       final service = _service((request) async {
-        if (request.url.path == '/accounts/login/') {
-          return http.Response(
-            '',
-            200,
-            headers: {'set-cookie': 'csrftoken=t1; Path=/'},
-          );
-        }
         return http.Response(
           jsonEncode({
             'detail': 'Listing yang disembunyikan moderator tidak bisa diubah statusnya.',

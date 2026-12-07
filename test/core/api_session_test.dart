@@ -37,61 +37,51 @@ void main() {
       expect(requested.queryParameters['q'], 'kemeja');
     });
 
-    test(
-      'login mengambil CSRF, menyimpan sesi, lalu logout membersihkan',
-      () async {
-        final calls = <http.Request>[];
-        final session = ApiSession(
-          baseUrl: _base,
-          client: MockClient((request) async {
-            calls.add(request);
-            if (request.url.path == '/accounts/login/') {
-              return http.Response(
-                '<html></html>',
-                200,
-                headers: {
-                  'set-cookie': 'csrftoken=awal; expires=Thu, 25 Nov 2027 10:00:00 GMT; Path=/',
-                },
-              );
-            }
-            if (request.url.path == '/api/v1/accounts/login/') {
-              return http.Response(
-                jsonEncode({
-                  'account': {'id': 7, 'username': 'nina', 'email': 'n@x.id'},
-                  'profile_complete': true,
-                }),
-                200,
-                headers: {
-                  'set-cookie':
-                      'csrftoken=baru; expires=Thu, 25 Nov 2027 10:00:00 GMT; Path=/,'
-                      'sessionid=abc; HttpOnly; Path=/',
-                },
-              );
-            }
-            return http.Response('', 204);
-          }),
-        );
-
-        final account = await session.login('nina', 'rahasia');
-
-        expect(account.username, 'nina');
-        expect(session.canManageListings, isTrue);
-        expect(session.cookies, {'csrftoken': 'baru', 'sessionid': 'abc'});
-        final loginCall = calls[1];
-        expect(loginCall.headers['X-CSRFToken'], 'awal');
-        expect(loginCall.headers['Referer'], '$_base/');
-        expect(loginCall.headers['Cookie'], 'csrftoken=awal');
-        expect(jsonDecode(loginCall.body), {
-          'username': 'nina',
-          'password': 'rahasia',
-        });
-
-        await session.logout();
-        expect(calls.last.headers['X-CSRFToken'], 'baru');
-        expect(session.isLoggedIn, isFalse);
-        expect(session.cookies, isEmpty);
-      },
-    );
+    test('login token dan logout mengirim revokasi terautentikasi', () async {
+      final calls = <http.Request>[];
+      final session = ApiSession(
+        baseUrl: _base,
+        client: MockClient((request) async {
+          calls.add(request);
+          if (request.url.path == '/api/v1/auth/token/') {
+            return http.Response(
+              jsonEncode({
+                'token': 'real-token',
+                'account': {'id': 7, 'username': 'nina', 'email': 'n@x.id'},
+                'profile_complete': true,
+              }),
+              200,
+            );
+          }
+          return http.Response('', 204);
+        }),
+      );
+      final account = await session.login(' nina ', 'rahasia');
+      expect(account.username, 'nina');
+      expect(session.canManageListings, isTrue);
+      expect(session.token, 'real-token');
+      expect(calls, hasLength(1));
+      expect(calls.single.method, 'POST');
+      expect(calls.single.headers['Authorization'], isNull);
+      expect(calls.single.headers['Cookie'], isNull);
+      expect(calls.single.headers['X-CSRFToken'], isNull);
+      expect(jsonDecode(calls.single.body), {
+        'username': 'nina',
+        'password': 'rahasia',
+      });
+      await session.getJson('listings/');
+      expect(calls.last.headers['Authorization'], 'Token real-token');
+      await session.sendJson('PATCH', 'profiles/me/', body: {'name': 'Nina'});
+      expect(calls.last.headers['Authorization'], 'Token real-token');
+      await session.logout();
+      expect(calls.last.url.path, '/api/v1/auth/logout/');
+      expect(calls.last.method, 'POST');
+      expect(calls.last.headers['Authorization'], 'Token real-token');
+      expect(session.isLoggedIn, isFalse);
+      expect(session.token, isNull);
+      await session.getJson('listings/');
+      expect(calls.last.headers['Authorization'], isNull);
+    });
 
     test(
       'registrasi menyimpan sesi belum Member dan tujuan onboarding',
@@ -101,21 +91,14 @@ void main() {
           baseUrl: _base,
           client: MockClient((request) async {
             calls.add(request);
-            if (request.url.path == '/accounts/login/') {
-              return http.Response(
-                '',
-                200,
-                headers: {'set-cookie': 'csrftoken=awal'},
-              );
-            }
             return http.Response(
               jsonEncode({
+                'token': 'test-token',
                 'account': {'id': 42, 'username': 'nina'},
                 'profile_complete': false,
                 'next': '/api/v1/profiles/',
               }),
               201,
-              headers: {'set-cookie': 'sessionid=baru, csrftoken=rotasi'},
             );
           }),
         );
@@ -131,12 +114,13 @@ void main() {
         expect(session.profileComplete, isFalse);
         expect(session.isModerator, isFalse);
         expect(session.next, '/api/v1/profiles/');
-        expect(session.cookies, {'sessionid': 'baru', 'csrftoken': 'rotasi'});
+        expect(session.token, 'test-token');
         expect(notifications, 1);
         expect(calls.last.method, 'POST');
-        expect(calls.last.url.path, '/api/v1/accounts/register/');
-        expect(calls.last.headers['X-CSRFToken'], 'awal');
-        expect(calls.last.headers['Referer'], '$_base/');
+        expect(calls.last.url.path, '/api/v1/auth/register/');
+        expect(calls.last.headers['Authorization'], isNull);
+        expect(calls.last.headers['X-CSRFToken'], isNull);
+        expect(calls.last.headers['Referer'], isNull);
         expect(jsonDecode(calls.last.body), {
           'username': 'nina',
           'password': ' sandi ',
@@ -153,15 +137,9 @@ void main() {
         final session = ApiSession(
           baseUrl: _base,
           client: MockClient((request) async {
-            if (request.url.path == '/accounts/login/') {
-              return http.Response(
-                '',
-                200,
-                headers: {'set-cookie': 'csrftoken=awal'},
-              );
-            }
             return http.Response(
               jsonEncode({
+                'token': 'test-token',
                 'account': {'id': 7, 'username': 'nina'},
                 'profile_complete': complete,
                 'next': next,
@@ -204,7 +182,7 @@ void main() {
         expect(session.isModerator, isFalse);
         expect(session.displayName, isEmpty);
         expect(session.next, isNull);
-        expect(session.cookies, isEmpty);
+        expect(session.token, isNull);
       },
     );
 
@@ -248,7 +226,7 @@ void main() {
           throwsA(isA<ApiException>()),
         );
         expect(session.isLoggedIn, isFalse);
-        expect(session.cookies, isEmpty);
+        expect(session.token, isNull);
         expect(session.profileComplete, isFalse);
         expect(session.isModerator, isFalse);
         expect(session.displayName, isEmpty);
@@ -256,48 +234,40 @@ void main() {
       },
     );
 
-    test('CSRF gagal diperbarui tanpa mengulang POST', () async {
-      var posts = 0;
-      var csrfGets = 0;
-      final session = ApiSession(
-        baseUrl: _base,
-        client: MockClient((request) async {
-          if (request.method == 'GET') {
-            csrfGets++;
-            return http.Response(
-              '',
+    for (final token in [null, '', '   ', 42]) {
+      test('login/register menolak token tidak valid: $token', () async {
+        final session = ApiSession(
+          baseUrl: _base,
+          client: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'token': token,
+                'account': {'id': 1, 'username': 'nina'},
+              }),
               200,
-              headers: {'set-cookie': 'csrftoken=token$csrfGets'},
-            );
-          }
-          posts++;
-          return http.Response(
-            '{"error":{"code":"csrf_failed","message":"CSRF Failed"}}',
-            403,
-          );
-        }),
-      );
-      await expectLater(
-        session.login('nina', 'sandi'),
-        throwsA(isA<ApiException>()),
-      );
-      expect(posts, 1);
-      expect(csrfGets, 2);
-      expect(session.cookies['csrftoken'], 'token2');
-      expect(session.isLoggedIn, isFalse);
-    });
+            ),
+          ),
+        );
+        var notifications = 0;
+        session.addListener(() => notifications++);
+        await expectLater(
+          session.login('nina', 'sandi'),
+          throwsA(isA<ApiException>()),
+        );
+        await expectLater(
+          session.register('nina', 'sandi', 'sandi'),
+          throwsA(isA<ApiException>()),
+        );
+        expect(session.isLoggedIn, isFalse);
+        expect(session.token, isNull);
+        expect(notifications, 0);
+      });
+    }
 
     test('login 401 memakai pesan generik tanpa detail kredensial', () async {
       final session = ApiSession(
         baseUrl: _base,
         client: MockClient((request) async {
-          if (request.method == 'GET') {
-            return http.Response(
-              '',
-              200,
-              headers: {'set-cookie': 'csrftoken=awal'},
-            );
-          }
           return http.Response(
             '{"error":{"code":"invalid_credentials","message":"username tidak ada"}}',
             401,
@@ -324,13 +294,6 @@ void main() {
         final session = ApiSession(
           baseUrl: _base,
           client: MockClient((request) async {
-            if (request.method == 'GET') {
-              return http.Response(
-                '',
-                200,
-                headers: {'set-cookie': 'csrftoken=awal'},
-              );
-            }
             return http.Response(
               jsonEncode({
                 'error': {
@@ -391,29 +354,57 @@ void main() {
         ),
       );
       expect(session.isLoggedIn, isFalse);
-      expect(session.cookies, isEmpty);
+      expect(session.token, isNull);
     });
 
-    test('cookie yang dihapus server ikut dihapus', () async {
+    test(
+      'URL eksternal tetap dibangun dari base dan redirect tidak diikuti',
+      () async {
+        final requests = <http.Request>[];
+        final session = authenticatedSession((request) async {
+          requests.add(request);
+          expect(request.url.origin, _base);
+          expect(request.followRedirects, isFalse);
+          return http.Response(
+            '',
+            302,
+            headers: {'location': 'https://evil.test/'},
+          );
+        });
+        await session.login('nina', 'sandi');
+        await expectLater(
+          session.getJson('https://evil.test/private'),
+          throwsA(isA<ApiException>()),
+        );
+        expect(requests, hasLength(1));
+      },
+    );
+
+    test('login 401 tidak menghapus sesi aktif atau memberi notifikasi kedaluwarsa', () async {
+      var invalid = false;
       final session = ApiSession(
         baseUrl: _base,
         client: MockClient(
-          (request) async => http.Response(
-            '{}',
-            200,
-            headers: {
-              'set-cookie': request.url.queryParameters.containsKey('hapus')
-                  ? 'sessionid=""; expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/'
-                  : 'sessionid=abc; Path=/',
-            },
-          ),
+          (_) async => invalid
+              ? http.Response('{"detail":"Invalid credentials"}', 401)
+              : http.Response(
+                  '{"token":"valid-token","account":{"id":1,"username":"nina"}}',
+                  200,
+                ),
         ),
       );
-
-      await session.getJson('x/');
-      expect(session.cookies['sessionid'], 'abc');
-      await session.getJson('x/', query: {'hapus': '1'});
-      expect(session.cookies.containsKey('sessionid'), isFalse);
+      await session.login('nina', 'sandi');
+      invalid = true;
+      var notifications = 0;
+      session.addListener(() => notifications++);
+      await expectLater(
+        session.login('nina', 'wrong'),
+        throwsA(isA<ApiException>()),
+      );
+      expect(session.isLoggedIn, isTrue);
+      expect(session.token, 'valid-token');
+      expect(session.sessionExpired, isFalse);
+      expect(notifications, 0);
     });
 
     test('error validasi DRF menjadi ApiException per field', () async {
@@ -445,7 +436,7 @@ void main() {
       );
     });
 
-    test('403 berbahasa Inggris diganti pesan yang jelas', () async {
+    test('403 sesi tidak valid menampilkan pesan masuk ulang', () async {
       final session = ApiSession(
         baseUrl: _base,
         client: MockClient(
@@ -462,7 +453,7 @@ void main() {
           isA<ApiException>().having(
             (e) => e.message,
             'message',
-            contains('Masuk'),
+            contains('masuk kembali'),
           ),
         ),
       );

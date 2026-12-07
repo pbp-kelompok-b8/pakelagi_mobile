@@ -153,7 +153,7 @@ void main() {
 
     final post = api.requestsTo('/api/v1/listings/', 'POST').single;
     final body = jsonDecode(post.body) as Map<String, dynamic>;
-    expect(post.headers['X-CSRFToken'], 'tok');
+    expect(post.headers['Authorization'], 'Token test-token');
     expect(body['title'], 'Kemeja linen putih');
     expect(body['category'], 'Outerwear');
     expect(body['size'], 'XL');

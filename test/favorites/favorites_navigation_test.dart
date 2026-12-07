@@ -58,7 +58,7 @@ void main() {
 
     expect(find.text('nugraha'), findsOneWidget);
     expect(find.text('Keluar'), findsOneWidget);
-    expect(api.requestsTo('/api/v1/accounts/login/', 'POST'), hasLength(1));
+    expect(api.requestsTo('/api/v1/auth/token/', 'POST'), hasLength(1));
     expect(tester.takeException(), isNull);
   });
 }

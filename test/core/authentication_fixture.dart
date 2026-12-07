@@ -9,19 +9,16 @@ ApiSession authenticatedSession(
 ) => ApiSession(
   baseUrl: 'https://pakelagi.test',
   client: MockClient((request) async {
-    if (request.url.path == '/accounts/login/') {
-      return http.Response('', 200, headers: {'set-cookie': 'csrftoken=awal'});
-    }
-    if (request.url.path == '/api/v1/accounts/login/') {
+    if (request.url.path == '/api/v1/auth/token/') {
       return http.Response(
         jsonEncode({
+          'token': 'test-token',
           'account': {'id': 7, 'username': 'nina'},
           'profile_complete': true,
           'is_moderator': true,
           'next': '/api/v1/profiles/me/',
         }),
         200,
-        headers: {'set-cookie': 'sessionid=abc, csrftoken=baru'},
       );
     }
     return handle(request);

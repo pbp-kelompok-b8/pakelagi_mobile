@@ -17,13 +17,6 @@ void main() {
     bool? complete;
     final session = ApiSession(
       client: MockClient((r) async {
-        if (r.method == 'GET') {
-          return http.Response(
-            '',
-            200,
-            headers: {'set-cookie': 'csrftoken=awal'},
-          );
-        }
         posts++;
         return response.future;
       }),
@@ -57,7 +50,7 @@ void main() {
     expect(posts, 1);
     response.complete(
       http.Response(
-        '{"account":{"id":7,"username":"nina"},"profile_complete":false,"next":"https://evil.test/"}',
+        '{"token":"test-token","account":{"id":7,"username":"nina"},"profile_complete":false,"next":"https://evil.test/"}',
         200,
       ),
     );
@@ -110,13 +103,6 @@ void main() {
     var posts = 0;
     final session = ApiSession(
       client: MockClient((r) async {
-        if (r.method == 'GET') {
-          return http.Response(
-            '',
-            200,
-            headers: {'set-cookie': 'csrftoken=awal'},
-          );
-        }
         posts++;
         expect(jsonDecode(r.body), {'username': 'nina', 'password': ' sandi '});
         return http.Response(

@@ -11,15 +11,8 @@ void main() {
     (tester) async {
       final session = ApiSession(
         client: MockClient((r) async {
-          if (r.method == 'GET') {
-            return http.Response(
-              '',
-              200,
-              headers: {'set-cookie': 'csrftoken=awal'},
-            );
-          }
           return http.Response(
-            '{"account":{"id":7,"username":"nina"},"profile_complete":false,"next":"https://evil.test/"}',
+            '{"token":"test-token","account":{"id":7,"username":"nina"},"profile_complete":false,"next":"https://evil.test/"}',
             200,
           );
         }),
@@ -63,17 +56,9 @@ void main() {
     final session = ApiSession(
       client: MockClient((request) async {
         requests.add(request);
-        if (request.method == 'GET') {
-          return http.Response(
-            '',
-            200,
-            headers: {'set-cookie': 'csrftoken=awal'},
-          );
-        }
         return http.Response(
-          '{"account":{"id":42,"username":"nina"},"profile_complete":false,"next":"/api/v1/profiles/"}',
+          '{"token":"test-token","account":{"id":42,"username":"nina"},"profile_complete":false,"next":"/api/v1/profiles/"}',
           201,
-          headers: {'set-cookie': 'sessionid=baru'},
         );
       }),
     );
@@ -101,9 +86,7 @@ void main() {
     expect(session.profileComplete, isFalse);
     expect(session.canManageListings, isFalse);
     expect(
-      requests.where(
-        (request) => request.url.path == '/api/v1/accounts/register/',
-      ),
+      requests.where((request) => request.url.path == '/api/v1/auth/register/'),
       hasLength(1),
     );
     expect(tester.takeException(), isNull);
@@ -115,16 +98,9 @@ void main() {
       var status = 403;
       final session = ApiSession(
         client: MockClient((r) async {
-          if (r.url.path.endsWith('/login/')) {
-            if (r.method == 'GET') {
-              return http.Response(
-                '',
-                200,
-                headers: {'set-cookie': 'csrftoken=awal'},
-              );
-            }
+          if (r.url.path.endsWith('/token/')) {
             return http.Response(
-              '{"account":{"id":7,"username":"nina"},"profile_complete":true}',
+              '{"token":"test-token","account":{"id":7,"username":"nina"},"profile_complete":true}',
               200,
             );
           }
@@ -167,7 +143,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Masuk'), findsOneWidget);
-      expect(session.cookies, isEmpty);
+      expect(session.token, isNull);
     },
   );
 
@@ -176,18 +152,11 @@ void main() {
   ) async {
     final session = ApiSession(
       client: MockClient((r) async {
-        if (r.method == 'GET') {
-          return http.Response(
-            '',
-            200,
-            headers: {'set-cookie': 'csrftoken=awal'},
-          );
-        }
         if (r.url.path.endsWith('/logout/')) {
           throw http.ClientException('offline');
         }
         return http.Response(
-          '{"account":{"id":7,"username":"nina"},"profile_complete":true}',
+          '{"token":"test-token","account":{"id":7,"username":"nina"},"profile_complete":true}',
           200,
         );
       }),
@@ -211,7 +180,7 @@ void main() {
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(session.isLoggedIn, isFalse);
-    expect(session.cookies, isEmpty);
+    expect(session.token, isNull);
     expect(find.text('Masuk'), findsOneWidget);
     expect(find.textContaining('Sesi lokal sudah dihapus'), findsOneWidget);
   });

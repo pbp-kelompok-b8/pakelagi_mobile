@@ -15,15 +15,8 @@ void main() {
   ) async {
     final session = ApiSession(
       client: MockClient((request) async {
-        if (request.method == 'GET') {
-          return http.Response(
-            '',
-            200,
-            headers: {'set-cookie': 'csrftoken=awal'},
-          );
-        }
         return http.Response(
-          '{"account":{"id":7,"username":"nina"},"profile_complete":false}',
+          '{"token":"test-token","account":{"id":7,"username":"nina"},"profile_complete":false}',
           200,
         );
       }),
@@ -53,13 +46,6 @@ void main() {
       var posts = 0;
       final session = ApiSession(
         client: MockClient((request) async {
-          if (request.method == 'GET') {
-            return http.Response(
-              '',
-              200,
-              headers: {'set-cookie': 'csrftoken=awal'},
-            );
-          }
           posts++;
           throw http.ClientException('internal credentials');
         }),
@@ -161,13 +147,6 @@ void main() {
   ) async {
     final session = ApiSession(
       client: MockClient((request) async {
-        if (request.method == 'GET') {
-          return http.Response(
-            '',
-            200,
-            headers: {'set-cookie': 'csrftoken=awal'},
-          );
-        }
         return http.Response(
           jsonEncode({
             'error': {
@@ -225,13 +204,6 @@ void main() {
     var onboardings = 0;
     final session = ApiSession(
       client: MockClient((request) async {
-        if (request.method == 'GET') {
-          return http.Response(
-            '',
-            200,
-            headers: {'set-cookie': 'csrftoken=awal'},
-          );
-        }
         posts++;
         expect(jsonDecode(request.body), {
           'username': 'nina',
@@ -263,6 +235,7 @@ void main() {
     response.complete(
       http.Response(
         jsonEncode({
+          'token': 'test-token',
           'account': {'id': 42, 'username': 'nina'},
           'profile_complete': false,
           'next': '/api/v1/profiles/',

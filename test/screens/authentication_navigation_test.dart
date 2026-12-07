@@ -16,16 +16,9 @@ void main() {
       var writes = 0;
       final session = ApiSession(
         client: MockClient((r) async {
-          if (r.method == 'GET' && r.url.path == '/accounts/login/') {
-            return http.Response(
-              '',
-              200,
-              headers: {'set-cookie': 'csrftoken=awal'},
-            );
-          }
           if (r.url.path.endsWith('/register/')) {
             return http.Response(
-              '{"account":{"id":42,"username":"baru"},"profile_complete":false}',
+              '{"token":"test-token","account":{"id":42,"username":"baru"},"profile_complete":false}',
               201,
             );
           }
