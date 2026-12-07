@@ -44,13 +44,10 @@ class MyListingsPage extends StatelessWidget {
   }
 }
 
-/// 403 karena profil belum lengkap -> gerbang profil; selain itu sesi di
-/// server sudah habis, jadi sesi lokal dihapus dan tampil ajakan masuk.
+/// Profil belum lengkap tetap login; ApiSession menangani sesi tidak valid.
 void _handleForbidden(ApiSession session, ApiException error) {
   if (error.isProfileIncomplete) {
     session.setProfileComplete(false);
-  } else {
-    session.logout();
   }
 }
 

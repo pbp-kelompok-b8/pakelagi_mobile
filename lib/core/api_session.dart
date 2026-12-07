@@ -41,6 +41,11 @@ class ApiException implements Exception {
         fields = _fieldErrors(error['fields']);
       } else if (body['detail'] != null) {
         message = _asText(body['detail']);
+        // Kompatibilitas DRF lama: 403 anonim tanpa envelope kode akun.
+        if (status == 403 &&
+            message == 'Authentication credentials were not provided.') {
+          code = 'not_authenticated';
+        }
       } else {
         fields = _fieldErrors(body);
         final general = fields.remove('non_field_errors');
@@ -166,6 +171,8 @@ class ApiSession extends ChangeNotifier {
 
   SessionAccount? _account;
   bool _profileComplete = false;
+  bool _sessionExpired = false;
+  bool get sessionExpired => _sessionExpired;
   bool _isModerator = false;
   String? _next;
   String _displayName = '';
@@ -253,6 +260,7 @@ class ApiSession extends ChangeNotifier {
       Map<String, dynamic>.from(data['account'] as Map),
     );
     _displayName = '';
+    _sessionExpired = false;
     _profileComplete = data['profile_complete'] == true;
     _isModerator = data['is_moderator'] == true;
     _next = data['next'] == '/api/v1/profiles/' ? '/api/v1/profiles/' : null;
@@ -285,6 +293,7 @@ class ApiSession extends ChangeNotifier {
       Map<String, dynamic>.from(data['account'] as Map),
     );
     _displayName = '';
+    _sessionExpired = false;
     _profileComplete = data['profile_complete'] == true;
     _isModerator = data['is_moderator'] == true;
     final expectedNext = _profileComplete
@@ -304,11 +313,12 @@ class ApiSession extends ChangeNotifier {
     } on ApiException catch (error) {
       return error;
     } finally {
-      markSessionExpired();
+      markSessionExpired(expired: false);
     }
   }
 
-  void markSessionExpired() {
+  void markSessionExpired({bool expired = true}) {
+    _sessionExpired = expired;
     _cookies.clear();
     _account = null;
     _profileComplete = false;
@@ -386,7 +396,7 @@ class ApiSession extends ChangeNotifier {
                 'not_authenticated',
                 'session_expired',
               }.contains(error.code))) {
-        markSessionExpired();
+        markSessionExpired(expired: isLoggedIn || _sessionExpired);
       } else if (error.isProfileIncomplete) {
         setProfileComplete(false);
       }

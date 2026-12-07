@@ -190,14 +190,12 @@ class FavoritesStore extends ChangeNotifier {
     _removedBeforeLoad.add(listingId);
   }
 
-  /// 403 karena profil belum lengkap -> tandai profil; 403 lain berarti sesi
-  /// di server sudah habis, jadi sesi lokal dihapus (sama dengan modul listing).
+  /// Profil belum lengkap tetap login; penolakan izin lain bukan sesi habis.
+  /// ApiSession menangani 401 dan kode sesi tidak valid.
   void _handleForbidden(ApiException error) {
     if (error.statusCode != 403) return;
     if (error.isProfileIncomplete) {
       session.setProfileComplete(false);
-    } else if (session.isLoggedIn) {
-      session.logout();
     }
   }
 

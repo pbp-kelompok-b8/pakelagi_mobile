@@ -8,7 +8,7 @@ import '../listings/screens/my_listings_page.dart';
 import '../listings/services/listing_service.dart';
 import '../sustainable_guides/screens/jurnal_page.dart';
 import 'beranda_page.dart';
-import 'akun_guest_view.dart';
+import 'account_page.dart';
 
 enum _Tab { beranda, katalog, jual, jurnal, akun }
 
@@ -94,18 +94,9 @@ class _MainShellState extends State<MainShell> {
             Column(
               children: [
                 Expanded(
-                  child: ListenableBuilder(
-                    listenable: ApiSession.instance,
-                    builder: (_, _) => ApiSession.instance.isLoggedIn
-                        ? _ModulePreview(
-                            title: 'Profil dan Akun',
-                            description: ApiSession.instance.profileComplete
-                                ? 'Informasi profil dan pengaturan akun akan tampil di sini.'
-                                : 'Kamu sudah masuk. Lengkapi nama tampilan untuk menjadi Member. Form profil belum tersedia.',
-                          )
-                        : AkunGuestView(
-                            onOpenJournal: () => _select(_Tab.jurnal),
-                          ),
+                  child: AccountPage(
+                    session: ApiSession.instance,
+                    onOpenJournal: () => _select(_Tab.jurnal),
                   ),
                 ),
                 Wrap(
@@ -179,9 +170,7 @@ class _MainShellState extends State<MainShell> {
 }
 
 class _ModulePreview extends StatelessWidget {
-  const _ModulePreview({this.title, required this.description});
-
-  final String? title;
+  const _ModulePreview({required this.description});
   final String description;
 
   @override
@@ -193,14 +182,6 @@ class _ModulePreview extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (title != null) ...[
-                Text(
-                  title!,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-              ],
               Text(description, textAlign: TextAlign.center),
             ],
           ),

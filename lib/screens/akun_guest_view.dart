@@ -1,46 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../core/api_session.dart';
-import '../listings/widgets/listing_login_sheet.dart';
-import 'register_page.dart';
+import 'authentication_flow.dart';
 
 const _ink = Color(0xFF1D1A16);
 const _border = Color(0xFFECE5D9);
 
 /// Ajakan autentikasi untuk Guest.
 class AkunGuestView extends StatelessWidget {
-  const AkunGuestView({super.key, required this.onOpenJournal});
+  const AkunGuestView({super.key, required this.onOpenJournal, this.session});
 
   final VoidCallback onOpenJournal;
+  final ApiSession? session;
 
-  void _openRegister(BuildContext context) {
-    final session = ApiSession.instance;
-    if (session.isLoggedIn) return;
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (routeContext) => RegisterPage(
-          session: session,
-          onLogin: () {
-            Navigator.of(routeContext).pop();
-            showListingLoginSheet(context, session);
-          },
-          onRegistered: () =>
-              Navigator.of(routeContext).pushReplacement<void, void>(
-                MaterialPageRoute(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(title: const Text('Lengkapi profil')),
-                    body: const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'Akun berhasil dibuat dan kamu sudah masuk. Lengkapi nama tampilan untuk menjadi Member. Form profil belum tersedia; kamu tetap masuk jika meninggalkan halaman ini.',
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-        ),
-      ),
-    );
+  void _openAuthentication(BuildContext context, {bool register = false}) {
+    final current = session ?? ApiSession.instance;
+    if (current.isLoggedIn) return;
+    openAuthentication(context, current, register: register);
   }
 
   void _preview(BuildContext context, String title) {
@@ -116,7 +92,7 @@ class AkunGuestView extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      onPressed: () => _preview(context, 'Masuk'),
+                      onPressed: () => _openAuthentication(context),
                       child: const Text('Masuk'),
                     ),
                   ),
@@ -135,7 +111,8 @@ class AkunGuestView extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      onPressed: () => _openRegister(context),
+                      onPressed: () =>
+                          _openAuthentication(context, register: true),
                       child: const Text('Daftar akun baru'),
                     ),
                   ),
