@@ -2,7 +2,7 @@
 
 Aplikasi mobile Flutter untuk Pakelagi, platform yang membantu masyarakat Indonesia menemukan dan memasang listing pakaian *preloved*. Aplikasi web Pakelagi menjadi layanan backend dan pengelolaan data bersama.
 
-> **Status:** semua modul sudah bisa dibuka dari aplikasi. Modul **Clothing Listings** (tab Katalog dan Jual, serta listing di Beranda) sudah terhubung ke API DRF di PWS. Jurnal masih memakai data contoh lokal; halaman modul lain masih kerangka navigasi.
+> **Status:** semua modul sudah bisa dibuka dari aplikasi. Modul **Clothing Listings** (tab Katalog dan Jual, serta listing di Beranda) dan **Saved Favorites** (halaman Favorit dan tombol hati) sudah terhubung ke API DRF di PWS. Jurnal masih memakai data contoh lokal; halaman modul lain masih kerangka navigasi.
 
 ---
 
@@ -61,7 +61,11 @@ Profil member terhubung satu-ke-satu dengan akun Django. Cakupannya onboarding, 
 
 Member dapat menyimpan listing yang memenuhi syarat, melihat daftar privat, mengubah catatan, dan menghapus favorit. Kombinasi member dan listing harus unik.
 
-**Navigasi Flutter:** ikon hati **Favorit** di header Beranda. Tombol simpan pada kartu Beranda hanya mengubah state lokal sementara; belum mengisi halaman Favorit atau tersinkron ke server.
+**Navigasi Flutter:** ikon hati **Favorit** di header Beranda atau tombol **Favorit** di tab Akun. Sudah terhubung ke `GET/POST/PATCH/DELETE /api/v1/favorites/`.
+
+- **Favorit saya:** daftar privat dari API (semua halaman dimuat), tab Semua/Tersedia/Terjual dengan jumlah, kartu berisi foto, harga, status, judul, ukuran · kondisi · kota, dan catatan. Menu ⋯ untuk ubah catatan, lihat listing, dan hapus (dengan konfirmasi). Tarik untuk refresh; ada keadaan kosong, error, dan ajakan masuk untuk tamu.
+- **Catatan pribadi:** bottom sheet dengan penghitung 0–1.000 karakter, simpan (`PATCH`), dan hapus dari favorit (`DELETE`).
+- **Tombol hati:** di kartu Beranda, kartu Katalog, dan detail listing. Tamu diminta masuk dulu, lalu aksi dilanjutkan. Status hati sama di semua layar karena memakai satu `FavoritesStore`. Detail hanya menampilkan hati untuk listing orang lain yang masih `Available` (atau yang sudah difavoritkan, supaya bisa dihapus).
 
 ### 4. Sustainable Guides — Muhammad Raihan Al Qadri Kusumaputra (`2506602334`)
 
@@ -173,7 +177,8 @@ APK hasil build secara default berada di `build/app/outputs/flutter-apk/app-rele
 - Navigasi utama dan kerangka halaman: `lib/screens/main_shell.dart`.
 - Klien API bersama: `lib/core/api_config.dart` (alamat backend) dan `lib/core/api_session.dart` (sesi, CSRF, error).
 - Modul listing: `lib/listings/` (`models/`, `services/listing_service.dart`, `screens/`, `widgets/`). Test ada di `test/listings/` dan memakai backend palsu, jadi tidak butuh internet.
-- Beranda (`lib/screens/beranda_page.dart`) mengambil listing dari API lewat `ListingService`; tombol favorit, notifikasi, dan kartu jurnal di dalamnya masih lokal. Jurnal (`lib/sustainable_guides/screens/jurnal_page.dart`) masih menampilkan data contoh lokal.
+- Modul favorit: `lib/favorites/` (`models/favorite.dart`, `services/favorite_service.dart`, `favorites_store.dart`, `screens/favorites_page.dart`, `widgets/`). Test ada di `test/favorites/` dan memakai backend palsu.
+- Beranda (`lib/screens/beranda_page.dart`) mengambil listing dari API lewat `ListingService` dan memakai tombol hati modul favorit; notifikasi dan kartu jurnal di dalamnya masih lokal. Jurnal (`lib/sustainable_guides/screens/jurnal_page.dart`) masih menampilkan data contoh lokal.
 - Asset gambar dan font aplikasi berada di direktori `assets/`.
 
 ---

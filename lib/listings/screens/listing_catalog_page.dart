@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
+import '../../favorites/widgets/favorite_button.dart';
 import '../models/listing.dart';
 import '../models/listing_filter.dart';
 import '../services/listing_service.dart';
@@ -396,6 +397,11 @@ class _ListingCatalogPageState extends State<ListingCatalogPage> {
                 (context, index) => ListingCard(
                   listing: _items[index],
                   onTap: () => _openDetail(_items[index]),
+                  favoriteButton: FavoriteButton(
+                    session: widget.service.session,
+                    listingId: _items[index].id,
+                    initial: _items[index].isFavorited,
+                  ),
                 ),
                 childCount: _items.length,
               ),
