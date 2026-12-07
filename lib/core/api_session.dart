@@ -95,7 +95,7 @@ class ApiException implements Exception {
   /// Error per field dari validasi form backend, misalnya `{"title": [...]}`.
   final Map<String, List<String>> fieldErrors;
 
-  bool get isNetworkError => statusCode == null;
+  bool get isNetworkError => statusCode == null && code != 'invalid_response';
 
   /// 403 dari permission `HasCompleteProfile` backend ("Lengkapi profil ...").
   /// Jangan hanya mencari kata "profil": pesan default 403 ("... berprofil
@@ -186,6 +186,10 @@ class ApiSession extends ChangeNotifier {
   final http.Client _client;
   final String baseUrl;
   String? _token;
+  int _authenticationRevision = 0;
+
+  /// Berubah setiap autentikasi atau penghapusan sesi, termasuk akun yang sama.
+  int get authenticationRevision => _authenticationRevision;
 
   SessionAccount? _account;
   bool _profileComplete = false;
@@ -198,8 +202,14 @@ class ApiSession extends ChangeNotifier {
   String get displayName => _displayName;
 
   /// Ringkasan in-memory dari modul profil, bukan penyimpanan profil persisten.
-  void updateProfileSummary({required String displayName}) {
+  void updateProfileSummary({
+    required String displayName,
+    bool? profileComplete,
+    bool? isModerator,
+  }) {
     _displayName = displayName;
+    if (profileComplete != null) _profileComplete = profileComplete;
+    if (isModerator != null) _isModerator = isModerator;
     notifyListeners();
   }
 
@@ -264,6 +274,7 @@ class ApiSession extends ChangeNotifier {
         (data['token'] as String).trim().isEmpty) {
       throw const ApiException('Respons registrasi dari server tidak valid.');
     }
+    _authenticationRevision++;
     _token = (data['token'] as String).trim();
     _account = SessionAccount.fromJson(
       Map<String, dynamic>.from(data['account'] as Map),
@@ -301,6 +312,7 @@ class ApiSession extends ChangeNotifier {
         (data['token'] as String).trim().isEmpty) {
       throw const ApiException('Respons login dari server tidak valid.');
     }
+    _authenticationRevision++;
     _token = (data['token'] as String).trim();
     _account = SessionAccount.fromJson(
       Map<String, dynamic>.from(data['account'] as Map),
@@ -331,6 +343,7 @@ class ApiSession extends ChangeNotifier {
   }
 
   void markSessionExpired({bool expired = true}) {
+    _authenticationRevision++;
     _sessionExpired = expired;
     _token = null;
     _account = null;
