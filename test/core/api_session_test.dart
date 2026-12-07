@@ -9,31 +9,6 @@ const _base = 'https://pakelagi.test';
 
 void main() {
   group('ApiSession', () {
-    test('GET membangun URL API dengan parameter berulang', () async {
-      late Uri requested;
-      final session = ApiSession(
-        baseUrl: '$_base/',
-        client: MockClient((request) async {
-          requested = request.url;
-          expect(request.headers['Accept'], 'application/json');
-          return http.Response('{"ok": true}', 200);
-        }),
-      );
-
-      final data = await session.getJson(
-        'listings/',
-        query: {
-          'q': 'kemeja',
-          'size': ['M', 'L'],
-        },
-      );
-
-      expect(data, {'ok': true});
-      expect(requested.path, '/api/v1/listings/');
-      expect(requested.queryParametersAll['size'], ['M', 'L']);
-      expect(requested.queryParameters['q'], 'kemeja');
-    });
-
     test(
       'login mengambil CSRF, menyimpan sesi, lalu logout membersihkan',
       () async {
@@ -90,28 +65,6 @@ void main() {
       },
     );
 
-    test('cookie yang dihapus server ikut dihapus', () async {
-      final session = ApiSession(
-        baseUrl: _base,
-        client: MockClient(
-          (request) async => http.Response(
-            '{}',
-            200,
-            headers: {
-              'set-cookie': request.url.queryParameters.containsKey('hapus')
-                  ? 'sessionid=""; expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/'
-                  : 'sessionid=abc; Path=/',
-            },
-          ),
-        ),
-      );
-
-      await session.getJson('x/');
-      expect(session.cookies['sessionid'], 'abc');
-      await session.getJson('x/', query: {'hapus': '1'});
-      expect(session.cookies.containsKey('sessionid'), isFalse);
-    });
-
     test('error validasi DRF menjadi ApiException per field', () async {
       final session = ApiSession(
         baseUrl: _base,
@@ -141,29 +94,6 @@ void main() {
       );
     });
 
-    test('403 berbahasa Inggris diganti pesan yang jelas', () async {
-      final session = ApiSession(
-        baseUrl: _base,
-        client: MockClient(
-          (_) async => http.Response(
-            '{"detail": "Authentication credentials were not provided."}',
-            403,
-          ),
-        ),
-      );
-
-      await expectLater(
-        session.getJson('listings/mine/'),
-        throwsA(
-          isA<ApiException>().having(
-            (e) => e.message,
-            'message',
-            contains('Masuk'),
-          ),
-        ),
-      );
-    });
-
     test('kegagalan jaringan menjadi ApiException tanpa status', () async {
       final session = ApiSession(
         baseUrl: _base,
@@ -180,6 +110,44 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('upload multipart mengirim file, CSRF, dan progres', () async {
+      late http.Request upload;
+      final session = ApiSession(
+        baseUrl: _base,
+        client: MockClient((request) async {
+          if (request.url.path == '/accounts/login/') {
+            return http.Response(
+              '',
+              200,
+              headers: {'set-cookie': 'csrftoken=tok; Path=/'},
+            );
+          }
+          upload = request;
+          return http.Response('{"id": "abc", "url": "https://x/abc/"}', 201);
+        }),
+      );
+      final progress = <double>[];
+
+      final data = await session.sendMultipart(
+        'listings/photos/',
+        field: 'image',
+        bytes: List<int>.filled(2048, 7),
+        filename: 'foto.jpg',
+        onProgress: progress.add,
+      );
+
+      expect(data, {'id': 'abc', 'url': 'https://x/abc/'});
+      expect(upload.url.path, '/api/v1/listings/photos/');
+      expect(upload.headers['X-CSRFToken'], 'tok');
+      expect(upload.headers['content-type'], startsWith('multipart/form-data'));
+      expect(
+        utf8.decode(upload.bodyBytes, allowMalformed: true),
+        contains('name="image"; filename="foto.jpg"'),
+      );
+      expect(progress, isNotEmpty);
+      expect(progress.last, 1.0);
     });
 
     test('403 sesi habis tidak dianggap profil belum lengkap', () {

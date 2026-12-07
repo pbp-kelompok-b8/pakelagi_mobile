@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../chats/screens/chat_page.dart';
+import '../../chats/services/chat_service.dart';
 import '../../core/api_session.dart';
 import '../../favorites/favorites_store.dart';
 import '../../favorites/widgets/favorite_button.dart';
+import '../../orders/screens/cart_page.dart';
+import '../../orders/services/order_service.dart';
 import '../models/listing.dart';
 import '../services/listing_service.dart';
 import '../utils/format.dart';
 import '../widgets/listing_image.dart';
+import '../widgets/listing_login_sheet.dart';
 import '../widgets/listing_style.dart';
 import 'listing_form_page.dart';
 
@@ -32,6 +37,12 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
   bool _loading = true;
   bool _busy = false;
   bool _changed = false;
+  bool _buying = false;
+
+  late final OrderService _orders = OrderService(widget.service.session);
+  late final ChatService _chats = ChatService(widget.service.session);
+
+  ApiSession get _session => widget.service.session;
 
   @override
   void initState() {
@@ -63,6 +74,70 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
   }
 
   void _close() => Navigator.of(context).pop(_changed);
+
+  /// Tamu diminta masuk dulu; setelah berhasil, detail dimuat ulang supaya
+  /// field khusus viewer (cart_item_id, chat_id) ikut terisi.
+  Future<bool> _ensureLoggedIn() async {
+    if (_session.isLoggedIn) return true;
+    final ok = await showListingLoginSheet(context, _session);
+    if (ok == true && mounted) await _load();
+    return ok == true && mounted;
+  }
+
+  Future<void> _addToCart(ListingDetail listing) async {
+    if (!await _ensureLoggedIn()) return;
+    setState(() => _buying = true);
+    try {
+      final itemId = await _orders.addToCart(listing.id);
+      if (!mounted) return;
+      setState(() => _listing = _listing?.copyWith(cartItemId: () => itemId));
+      _toast('Ditambahkan ke keranjang.');
+    } on ApiException catch (e) {
+      if (mounted) _toast(e.message);
+    } finally {
+      if (mounted) setState(() => _buying = false);
+    }
+  }
+
+  /// Buka chat dengan penjual: pakai percakapan lama bila ada (`chat_id`),
+  /// kalau belum, buat lewat `POST chats/`.
+  Future<void> _openChat(ListingDetail listing) async {
+    if (!await _ensureLoggedIn()) return;
+    final current = _listing ?? listing;
+    if (current.isOwner) return; // tidak bisa chat listing sendiri
+    var chatId = current.chatId;
+    if (chatId == null) {
+      setState(() => _buying = true);
+      try {
+        chatId = (await _chats.start(current.id)).id;
+        if (!mounted) return;
+        setState(() => _listing = _listing?.copyWith(chatId: () => chatId));
+      } on ApiException catch (e) {
+        if (mounted) _toast(e.message);
+        return;
+      } finally {
+        if (mounted) setState(() => _buying = false);
+      }
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatPage(
+          service: _chats,
+          conversationId: chatId!,
+          title: '${current.seller.displayName} · ${current.title}',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCart() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => CartPage(service: _orders)));
+    if (mounted)
+      _load(); // status listing/keranjang bisa berubah setelah checkout
+  }
 
   void _toast(String message) {
     ScaffoldMessenger.of(context)
@@ -325,6 +400,9 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
         if (listing.isOwner) ...[
           const SizedBox(height: 20),
           _ownerPanel(listing),
+        ] else ...[
+          const SizedBox(height: 20),
+          _buyerPanel(listing),
         ],
         if (listing.sustainabilityTags.isNotEmpty) ...[
           const SizedBox(height: 24),
@@ -365,6 +443,42 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
         const _Heading('Penjual'),
         const SizedBox(height: 10),
         _sellerCard(listing.seller),
+      ],
+    );
+  }
+
+  /// Aksi pembeli: keranjang dan chat. Tidak tampil untuk pemilik; listing
+  /// yang sudah terjual tidak bisa masuk keranjang atau memulai chat baru.
+  Widget _buyerPanel(ListingDetail listing) {
+    final inCart = listing.cartItemId != null;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (listing.isAvailable && !inCart)
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: ListingColors.brand),
+            onPressed: _buying ? null : () => _addToCart(listing),
+            icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
+            label: const Text('Tambah ke keranjang'),
+          ),
+        if (inCart)
+          OutlinedButton.icon(
+            onPressed: _openCart,
+            icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+            label: const Text('Lihat keranjang'),
+          ),
+        if (listing.isAvailable || listing.chatId != null)
+          OutlinedButton.icon(
+            onPressed: _buying ? null : () => _openChat(listing),
+            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+            label: const Text('Chat penjual'),
+          ),
+        if (!listing.isAvailable)
+          const Text(
+            'Listing ini sudah tidak dijual.',
+            style: TextStyle(color: ListingColors.muted),
+          ),
       ],
     );
   }

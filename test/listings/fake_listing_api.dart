@@ -19,6 +19,43 @@ class FakeListingApi {
   String status = 'Available';
   final List<http.Request> requests = [];
 
+  /// Akun login dianggap moderator (superuser) oleh endpoint moderasi.
+  bool moderator = false;
+
+  /// Status listing yang terlihat di halaman moderasi (id -> status).
+  final Map<int, String> moderationStatuses = {
+    31: 'Available',
+    32: 'Sold',
+    33: 'Hidden',
+  };
+
+  /// Upload foto berikutnya ditolak server (400).
+  bool failUpload = false;
+
+  /// Keranjang palsu: id item -> id listing.
+  final Map<int, int> cart = {};
+  int _nextCartId = 1;
+
+  /// Pesanan palsu: id pesanan -> status.
+  final Map<int, String> orders = {};
+  final Map<int, List<int>> _orderListings = {};
+
+  /// Pembayaran berikutnya kalah rebutan: barang sudah dibeli orang lain.
+  bool loseNextPurchase = false;
+
+  /// Percakapan palsu: id -> pesan (map seperti JSON backend).
+  final Map<int, List<Map<String, dynamic>>> chats = {};
+  int _nextMessageId = 1;
+
+  /// Penjual (id 1) membalas di percakapan [chatId] tanpa lewat aplikasi.
+  void sellerReplies(int chatId, String body) => chats[chatId]!.add({
+    'id': _nextMessageId++,
+    'sender_id': 1,
+    'body': body,
+    'created_at': '2026-12-07T10:00:00Z',
+    'read_at': null,
+  });
+
   late final ApiSession session = ApiSession(
     baseUrl: 'https://pakelagi.test',
     client: MockClient(_handle),
@@ -61,7 +98,33 @@ class FakeListingApi {
     'is_owner': owner,
     'latitude': null,
     'longitude': null,
+    'cart_item_id': cart.entries
+        .where((e) => e.value == id)
+        .map((e) => e.key)
+        .firstOrNull,
+    'chat_id': null,
   };
+
+  Map<String, dynamic> _order(int id) {
+    final listings = _orderListings[id] ?? const [];
+    return {
+      'id': id,
+      'status': orders[id],
+      'payment_result': orders[id] == 'paid' ? 'success' : null,
+      'payment_reference': orders[id] == 'paid' ? 'SIM-TEST01' : null,
+      'total': listings.fold<int>(0, (sum, l) => sum + 85000 + l),
+      'items': [
+        for (final l in listings)
+          {
+            'listing_id': l,
+            'title': 'Kemeja flanel $l',
+            'price': 85000 + l,
+            'image_url': '',
+            'seller': {'id': 1, 'display_name': 'Nina Arum'},
+          },
+      ],
+    };
+  }
 
   http.Response _json(Object body, [int code = 200]) => http.Response(
     jsonEncode(body),
@@ -151,6 +214,223 @@ class FakeListingApi {
       }
       owner = true;
       return _json({...detail(50), 'title': body['title']}, 201);
+    }
+    if (path == '/api/v1/cart/') {
+      if (!loggedIn) return _json({'detail': 'Masuk dulu.'}, 403);
+      if (method == 'POST') {
+        final listingId =
+            (jsonDecode(request.body) as Map)['listing_id'] as int;
+        final existing = cart.entries.where((e) => e.value == listingId);
+        final id = existing.isEmpty ? _nextCartId++ : existing.first.key;
+        cart[id] = listingId;
+        return _json({
+          'id': id,
+          'available': true,
+          'unavailable_reason': null,
+          'listing': card(listingId),
+        }, existing.isEmpty ? 201 : 200);
+      }
+      return _json({
+        'items': [
+          for (final e in cart.entries)
+            {
+              'id': e.key,
+              'available': true,
+              'unavailable_reason': null,
+              'listing': {
+                ...card(e.value),
+                'seller': {'id': 1, 'display_name': 'Nina Arum'},
+              },
+            },
+        ],
+        'count': cart.length,
+        'total_available': cart.values.fold<int>(0, (s, l) => s + 85000 + l),
+      });
+    }
+    final cartItem = RegExp(r'^/api/v1/cart/(\d+)/$').firstMatch(path);
+    if (cartItem != null && method == 'DELETE') {
+      cart.remove(int.parse(cartItem.group(1)!));
+      return http.Response('', 204);
+    }
+    if (path == '/api/v1/orders/checkout/') {
+      if (cart.isEmpty) {
+        return _json({'detail': 'Tidak ada barang di keranjang.'}, 400);
+      }
+      final id = orders.length + 1;
+      orders[id] = 'pending_payment';
+      _orderListings[id] = cart.values.toList();
+      cart.clear();
+      return _json(_order(id), 201);
+    }
+    final orderAction = RegExp(r'^/api/v1/orders/(\d+)/(pay|cancel|complete)/$')
+        .firstMatch(path);
+    if (orderAction != null) {
+      final id = int.parse(orderAction.group(1)!);
+      switch (orderAction.group(2)) {
+        case 'pay':
+          if (loseNextPurchase) {
+            orders[id] = 'cancelled';
+            return _json({
+              'detail': 'Barang sudah dibeli orang lain. Pesanan dibatalkan.',
+              'unavailable': _orderListings[id],
+            }, 409);
+          }
+          final failure =
+              (jsonDecode(request.body) as Map)['simulate'] == 'failure';
+          if (!failure) orders[id] = 'paid';
+          return _json({
+            ..._order(id),
+            if (failure) 'payment_result': 'failed',
+          });
+        case 'cancel':
+          orders[id] = 'cancelled';
+        case 'complete':
+          orders[id] = 'completed';
+      }
+      return _json(_order(id));
+    }
+    if (path == '/api/v1/orders/') {
+      return _json({
+        'count': orders.length,
+        'next': null,
+        'results': [for (final id in orders.keys.toList().reversed) _order(id)],
+      });
+    }
+    if (path == '/api/v1/orders/sales/') {
+      return _json({'count': 0, 'next': null, 'results': []});
+    }
+    if (path == '/api/v1/chats/' && method == 'POST') {
+      if (!loggedIn) return _json({'detail': 'Masuk dulu.'}, 403);
+      final listingId = (jsonDecode(request.body) as Map)['listing_id'] as int;
+      final id = listingId; // satu percakapan per listing di backend palsu
+      final created = !chats.containsKey(id);
+      chats.putIfAbsent(id, () => []);
+      return _json({
+        'id': id,
+        'role': 'buyer',
+        'listing': card(listingId),
+        'other': {'id': 1, 'display_name': 'Nina Arum'},
+        'last_message': null,
+        'unread_count': 0,
+      }, created ? 201 : 200);
+    }
+    final chatMessages = RegExp(r'^/api/v1/chats/(\d+)/(messages|read)/$')
+        .firstMatch(path);
+    if (chatMessages != null) {
+      final id = int.parse(chatMessages.group(1)!);
+      final messages = chats[id];
+      if (messages == null) return _json({'detail': 'Not found.'}, 404);
+      if (chatMessages.group(2) == 'read') return _json({'unread_count': 0});
+      if (method == 'POST') {
+        final body = ((jsonDecode(request.body) as Map)['body'] as String)
+            .trim();
+        final message = {
+          'id': _nextMessageId++,
+          'sender_id': 9, // akun 'nugraha' di backend palsu
+          'body': body,
+          'created_at': '2026-12-07T10:00:00Z',
+          'read_at': null,
+        };
+        messages.add(message);
+        return _json(message, 201);
+      }
+      final after = int.tryParse(request.url.queryParameters['after'] ?? '');
+      return _json({
+        'results': [
+          for (final m in messages)
+            if (after == null || (m['id'] as int) > after) m,
+        ],
+        'has_more': false,
+      });
+    }
+    if (path == '/api/v1/reports/') {
+      // Seperti API modul Reports: superuser melihat semua laporan.
+      return _json([
+        {
+          'id': 'rep-1',
+          'reporter': 5,
+          'listing': 31,
+          'listing_title': 'Kemeja flanel 31',
+          'reason': 'Counterfeit',
+          'description': 'Foto diambil dari internet.',
+          'status': 'open',
+          'created_at': '2026-12-06T10:00:00Z',
+        },
+        {
+          'id': 'rep-2',
+          'reporter': 6,
+          'listing': 32,
+          'listing_title': 'Kemeja flanel 32',
+          'reason': 'Misleading',
+          'description': 'Ukuran tidak sesuai.',
+          'status': 'resolved',
+          'created_at': '2026-12-01T10:00:00Z',
+        },
+      ]);
+    }
+    if (path == '/api/v1/listings/moderation/') {
+      if (!loggedIn || !moderator) {
+        return _json({
+          'detail': 'Hanya moderator yang bisa memoderasi listing.',
+        }, 403);
+      }
+      final filter = request.url.queryParameters['status'] ?? '';
+      final q = (request.url.queryParameters['q'] ?? '').toLowerCase();
+      final rows = [
+        for (final entry in moderationStatuses.entries)
+          if ((filter.isEmpty || entry.value == filter) &&
+              (q.isEmpty || 'kemeja flanel ${entry.key}'.contains(q)))
+            {
+              ...card(entry.key, status: entry.value),
+              'seller': {'id': 1, 'display_name': 'Nina Arum'},
+            },
+      ];
+      int count(String value) =>
+          moderationStatuses.values.where((s) => s == value).length;
+      return _json({
+        'count': rows.length,
+        'next': null,
+        'previous': null,
+        'results': rows,
+        'status': filter,
+        'counts': {
+          'all': moderationStatuses.length,
+          'Available': count('Available'),
+          'Sold': count('Sold'),
+          'Hidden': count('Hidden'),
+        },
+      });
+    }
+    final moderateMatch = RegExp(r'^/api/v1/listings/(\d+)/moderate/$')
+        .firstMatch(path);
+    if (moderateMatch != null) {
+      if (!moderator) return _json({'detail': 'Hanya moderator.'}, 403);
+      final id = int.parse(moderateMatch.group(1)!);
+      final action = (jsonDecode(request.body) as Map)['action'];
+      final current = moderationStatuses[id] ?? 'Available';
+      if (action == 'unhide' && current != 'Hidden') {
+        return _json({
+          'detail':
+              'Hanya listing yang disembunyikan yang bisa dimunculkan kembali.',
+        }, 409);
+      }
+      moderationStatuses[id] = action == 'hide' ? 'Hidden' : 'Available';
+      return _json({...detail(id), 'status': moderationStatuses[id]});
+    }
+    if (path == '/api/v1/listings/photos/' && method == 'POST') {
+      if (!loggedIn) return _json({'detail': 'Masuk dulu.'}, 403);
+      if (failUpload) {
+        return _json({
+          'image': ['File bukan gambar yang valid.'],
+        }, 400);
+      }
+      return _json({
+        'id': 'foto-1',
+        'url': 'https://pakelagi.test/api/v1/listings/photos/foto-1/',
+        'width': 800,
+        'height': 600,
+        'size': 1234,
+      }, 201);
     }
     final statusMatch = RegExp(r'^/api/v1/listings/(\d+)/status/$')
         .firstMatch(path);

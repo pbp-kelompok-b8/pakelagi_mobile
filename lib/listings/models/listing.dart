@@ -66,6 +66,7 @@ class Listing {
     this.createdAt,
     this.updatedAt,
     this.soldAt,
+    this.sellerName,
   });
 
   factory Listing.fromJson(Map<String, dynamic> json) => Listing(
@@ -88,6 +89,10 @@ class Listing {
     createdAt: _toDate(json['created_at']),
     updatedAt: _toDate(json['updated_at']),
     soldAt: _toDate(json['sold_at']),
+    // Hanya ada di daftar moderasi; kartu katalog tidak membawa data penjual.
+    sellerName: json['seller'] is Map
+        ? _toText((json['seller'] as Map)['display_name'])
+        : null,
   );
 
   final int id;
@@ -105,6 +110,7 @@ class Listing {
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? soldAt;
+  final String? sellerName;
 
   bool get isAvailable => status == ListingChoices.statusAvailable;
   bool get isSold => status == ListingChoices.statusSold;
@@ -161,6 +167,8 @@ class ListingDetail extends Listing {
     required this.isOwner,
     this.latitude,
     this.longitude,
+    this.cartItemId,
+    this.chatId,
   });
 
   factory ListingDetail.fromJson(Map<String, dynamic> json) {
@@ -190,6 +198,10 @@ class ListingDetail extends Listing {
       isOwner: json['is_owner'] == true,
       latitude: _toDouble(json['latitude']),
       longitude: _toDouble(json['longitude']),
+      cartItemId: json['cart_item_id'] is num
+          ? (json['cart_item_id'] as num).toInt()
+          : null,
+      chatId: json['chat_id'] is num ? (json['chat_id'] as num).toInt() : null,
     );
   }
 
@@ -204,6 +216,58 @@ class ListingDetail extends Listing {
   /// Hanya diisi backend untuk pemilik listing.
   final double? latitude;
   final double? longitude;
+
+  /// Item keranjang milik viewer untuk listing ini (`null` bila belum ada
+  /// atau server versi lama).
+  final int? cartItemId;
+
+  /// Percakapan viewer sebagai pembeli untuk listing ini.
+  final int? chatId;
+
+  ListingDetail copyWith({
+    int? Function()? cartItemId,
+    int? Function()? chatId,
+  }) => ListingDetail(
+    id: id,
+    title: title,
+    brand: brand,
+    category: category,
+    size: size,
+    condition: condition,
+    price: price,
+    imageUrl: imageUrl,
+    city: city,
+    status: status,
+    sustainabilityTags: sustainabilityTags,
+    isFavorited: isFavorited,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    soldAt: soldAt,
+    description: description,
+    isRepairable: isRepairable,
+    isUpcycled: isUpcycled,
+    isLocallyAvailable: isLocallyAvailable,
+    extendsClothingLife: extendsClothingLife,
+    seller: seller,
+    isOwner: isOwner,
+    latitude: latitude,
+    longitude: longitude,
+    cartItemId: cartItemId != null ? cartItemId() : this.cartItemId,
+    chatId: chatId != null ? chatId() : this.chatId,
+  );
+}
+
+/// Hasil `POST listings/photos/`.
+class UploadedPhoto {
+  const UploadedPhoto({required this.id, required this.url});
+
+  factory UploadedPhoto.fromJson(Object? raw) {
+    final json = raw is Map ? raw : const {};
+    return UploadedPhoto(id: _toText(json['id']), url: _toText(json['url']));
+  }
+
+  final String id;
+  final String url;
 }
 
 /// Satu halaman hasil paginasi DRF (`count`, `next`, `previous`, `results`).

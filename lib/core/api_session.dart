@@ -156,10 +156,15 @@ class ApiSession extends ChangeNotifier {
 
   SessionAccount? _account;
   bool _profileComplete = false;
+  bool _isModerator = false;
 
   SessionAccount? get account => _account;
   bool get isLoggedIn => _account != null;
   bool get profileComplete => _profileComplete;
+
+  /// Moderator = superuser di backend. Dibaca dari `is_moderator` saat login
+  /// (bila server sudah mengirimnya) atau diisi lewat [setModerator].
+  bool get isModerator => _isModerator;
 
   /// Endpoint khusus member listing butuh login dan profil lengkap.
   bool get canManageListings => isLoggedIn && _profileComplete;
@@ -171,6 +176,12 @@ class ApiSession extends ChangeNotifier {
   void setProfileComplete(bool value) {
     if (_profileComplete == value) return;
     _profileComplete = value;
+    notifyListeners();
+  }
+
+  void setModerator(bool value) {
+    if (_isModerator == value) return;
+    _isModerator = value;
     notifyListeners();
   }
 
@@ -194,6 +205,43 @@ class ApiSession extends ChangeNotifier {
     return _decode(response);
   }
 
+  /// POST multipart ke `/api/v1/<path>` berisi satu file. [onProgress]
+  /// menerima nilai 0–1 sesuai banyaknya byte yang sudah terkirim.
+  Future<dynamic> sendMultipart(
+    String path, {
+    required String field,
+    required List<int> bytes,
+    required String filename,
+    void Function(double progress)? onProgress,
+  }) async {
+    await _ensureCsrfToken();
+    final multipart = http.MultipartRequest('POST', apiUri(path))
+      ..files.add(
+        http.MultipartFile.fromBytes(field, bytes, filename: filename),
+      );
+    _applyHeaders(multipart, 'POST');
+    final total = multipart.contentLength;
+    final body = multipart.finalize(); // juga mengisi Content-Type + boundary
+
+    final request = http.StreamedRequest('POST', multipart.url)
+      ..headers.addAll(multipart.headers)
+      ..contentLength = total;
+    var sent = 0;
+    body.listen(
+      (chunk) {
+        sent += chunk.length;
+        request.sink.add(chunk);
+        if (onProgress != null && total > 0) onProgress(sent / total);
+      },
+      onDone: request.sink.close,
+      onError: request.sink.addError,
+      cancelOnError: true,
+    );
+    // Upload foto bisa lama di koneksi lambat, jadi batas waktunya lebih longgar.
+    final response = await _dispatch(request, ApiConfig.timeout * 4);
+    return _decode(response);
+  }
+
   Future<SessionAccount> login(String username, String password) async {
     final data = await sendJson(
       'POST',
@@ -207,6 +255,7 @@ class ApiSession extends ChangeNotifier {
       Map<String, dynamic>.from(data['account'] as Map),
     );
     _profileComplete = data['profile_complete'] == true;
+    _isModerator = data['is_moderator'] == true;
     notifyListeners();
     return _account!;
   }
@@ -220,6 +269,7 @@ class ApiSession extends ChangeNotifier {
       _cookies.clear();
       _account = null;
       _profileComplete = false;
+      _isModerator = false;
       notifyListeners();
     }
   }
@@ -246,6 +296,19 @@ class ApiSession extends ChangeNotifier {
     String accept = 'application/json',
   }) async {
     final request = http.Request(method, uri);
+    _applyHeaders(request, method, accept: accept);
+    if (method != 'GET' && method != 'HEAD' && body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    return _dispatch(request, ApiConfig.timeout);
+  }
+
+  void _applyHeaders(
+    http.BaseRequest request,
+    String method, {
+    String accept = 'application/json',
+  }) {
     request.headers['Accept'] = accept;
     if (_cookies.isNotEmpty) {
       request.headers['Cookie'] = _cookies.entries
@@ -257,16 +320,17 @@ class ApiSession extends ChangeNotifier {
       if (token != null) request.headers['X-CSRFToken'] = token;
       // Django mewajibkan Referer/Origin dari origin yang sama untuk HTTPS.
       request.headers['Referer'] = '$baseUrl/';
-      if (body != null) {
-        request.headers['Content-Type'] = 'application/json';
-        request.body = jsonEncode(body);
-      }
     }
+  }
 
+  Future<http.Response> _dispatch(
+    http.BaseRequest request,
+    Duration timeout,
+  ) async {
     try {
-      final streamed = await _client.send(request).timeout(ApiConfig.timeout);
+      final streamed = await _client.send(request).timeout(timeout);
       final response = await http.Response.fromStream(streamed)
-          .timeout(ApiConfig.timeout);
+          .timeout(timeout);
       _storeCookies(response.headers['set-cookie']);
       return response;
     } on TimeoutException {

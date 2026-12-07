@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../chats/screens/chat_list_page.dart';
+import '../../chats/services/chat_service.dart';
 import '../../core/api_session.dart';
+import '../../orders/screens/cart_page.dart';
+import '../../orders/screens/orders_page.dart';
+import '../../orders/services/order_service.dart';
 import '../models/listing.dart';
 import '../services/listing_service.dart';
 import '../widgets/listing_card.dart';
@@ -8,6 +13,7 @@ import '../widgets/listing_login_sheet.dart';
 import '../widgets/listing_style.dart';
 import 'listing_detail_page.dart';
 import 'listing_form_page.dart';
+import 'moderation_page.dart';
 
 /// Tab Jual: pasang listing baru dan kelola "Listing saya".
 /// Endpoint ini khusus member (login + profil lengkap), jadi tamu melihat
@@ -215,6 +221,12 @@ class _MineViewState extends State<_MineView> {
     super.initState();
     _scroll.addListener(_onScroll);
     _reload();
+    // Menu Moderasi hanya untuk moderator; cukup dicek sekali per sesi.
+    widget.service.refreshModeratorStatus();
+  }
+
+  void _open(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
   @override
@@ -354,12 +366,65 @@ class _MineViewState extends State<_MineView> {
               ),
             ),
           ),
+          SliverToBoxAdapter(child: _shortcuts()),
           SliverToBoxAdapter(child: _tabs()),
           ..._results(),
         ],
       ),
     );
   }
+
+  /// Pintasan ke fitur lain modul listing. Moderasi hanya untuk moderator.
+  Widget _shortcuts() => ListenableBuilder(
+    listenable: widget.service.session,
+    builder: (context, _) {
+      final orders = OrderService(widget.service.session);
+      final items = <(IconData, String, VoidCallback)>[
+        (
+          Icons.shopping_bag_outlined,
+          'Keranjang',
+          () => _open(CartPage(service: orders)),
+        ),
+        (
+          Icons.receipt_long_outlined,
+          'Pesanan',
+          () => _open(OrdersPage(service: orders)),
+        ),
+        (
+          Icons.chat_bubble_outline_rounded,
+          'Chat',
+          () =>
+              _open(ChatListPage(service: ChatService(widget.service.session))),
+        ),
+        if (widget.service.session.isModerator)
+          (
+            Icons.shield_outlined,
+            'Moderasi',
+            () => _open(ModerationPage(service: widget.service)),
+          ),
+      ];
+      if (items.isEmpty) return const SizedBox.shrink();
+      // Wrap (bukan list horizontal) supaya semua pintasan selalu terlihat.
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (icon, label, onTap) in items)
+              ActionChip(
+                avatar: Icon(icon, size: 18, color: ListingColors.ink),
+                label: Text(label),
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: ListingColors.border),
+                shape: const StadiumBorder(),
+                onPressed: onTap,
+              ),
+          ],
+        ),
+      );
+    },
+  );
 
   Widget _tabs() => SizedBox(
     height: 52,

@@ -10,7 +10,7 @@ Aplikasi mobile Flutter untuk Pakelagi, platform yang membantu masyarakat Indone
 
 Pakelagi mempertemukan orang yang memiliki pakaian layak pakai tetapi tidak lagi digunakan dengan orang yang mencari pakaian terjangkau. Katalog dirancang untuk membantu pengguna menjelajah berdasarkan kategori, ukuran, kondisi, harga, kota, dan informasi keberlanjutan. Aplikasi juga mendukung tujuan *slow fashion* melalui panduan perawatan dan penggunaan ulang pakaian.
 
-Pakelagi merupakan **platform listing**, bukan toko online penuh. Pengguna menemukan barang dan menghubungi penjual; transaksi, pembayaran, pengiriman, dan serah terima dilakukan di luar aplikasi.
+Situs web Pakelagi merupakan **platform listing**, bukan toko online penuh. Aplikasi mobile menambahkan fitur khusus mobile: keranjang, checkout dengan **pembayaran simulasi** (tanpa data kartu dan tanpa uang sungguhan), chat pembeli–penjual, upload foto listing, dan moderasi listing oleh moderator. Pengiriman dan serah terima tetap dilakukan di luar aplikasi.
 
 ### Manfaat bagi masyarakat
 
@@ -19,7 +19,7 @@ Pakelagi merupakan **platform listing**, bukan toko online penuh. Pengguna menem
 - **Edukasi:** panduan untuk merawat, memperbaiki, dan menggunakan kembali pakaian.
 - **Lokal:** informasi kota membantu pengguna menemukan listing di area yang sesuai.
 
-Fitur seperti pembayaran, checkout, keranjang, pemesanan, chat internal, dan pengiriman bukan bagian dari fungsi platform listing.
+Di luar cakupan: payment gateway sungguhan, integrasi kurir/pengiriman, dan alamat pickup presisi.
 
 ---
 
@@ -50,6 +50,15 @@ Listing pakaian dengan katalog, pencarian judul/brand, filter kategori/ukuran/ko
 - **Jual:** tamu diminta masuk; member berprofil lengkap melihat "Listing saya" per status dan bisa memasang listing baru. Form mengikuti `ListingForm` web, termasuk saran kota dari Nominatim.
 
 - **Beranda:** "Baru masuk" berisi 4 listing terbaru dari API dan ikut tersaring chip kategori; banner Outerwear menampilkan harga termurah dari API; kartu "Jelajahi kategori" memakai jumlah dari `GET /api/v1/categories/`; bagian "Pilihan di Bandung" memakai filter kota. Kotak cari, "Lihat koleksi", kartu kategori, dan "Lihat semua" membuka tab Katalog dengan filter yang sesuai.
+
+**Fitur tambahan khusus mobile** (endpoint di [`docs/feat/listings/mobile-extras-api.md`](https://github.com/pbp-kelompok-b8/pakelagi/blob/dev/docs/feat/listings/mobile-extras-api.md) repo web). Endpoint ini ada di branch backend `feat/listings-extras` dan baru aktif di PWS setelah di-merge ke `dev` lalu `main`; sebelum itu menu terkait hanya menampilkan pesan error, tidak crash.
+
+- **Moderasi listing:** moderator (superuser) membuka **Jual → Moderasi** untuk melihat semua listing termasuk yang disembunyikan, mencari, memfilter status, lalu menyembunyikan atau memunculkan kembali dengan konfirmasi. Tab **Laporan** menampilkan laporan pengguna (dari API modul Reports); dari detail laporan, moderator bisa langsung menyembunyikan listing yang dilaporkan. Status laporan tetap diubah di web `/moderation/reports/`. Menu ini tidak muncul untuk akun lain, dan server tetap membalas 403.
+- **Upload foto:** form listing punya tombol **Galeri** dan **Kamera** (`image_picker`). Foto dikompres di HP, diunggah dengan indikator progres, lalu server memperkecil foto dan membuang metadata EXIF/GPS. URL gambar manual tetap bisa dipakai.
+- **Keranjang dan checkout:** detail listing punya **Tambah ke keranjang** (tidak untuk pemilik atau listing terjual). **Jual → Keranjang** menampilkan total dan item yang sudah tidak tersedia; checkout memakai pembayaran simulasi dengan halaman status (berhasil, gagal, atau sudah dibeli orang lain). **Jual → Pesanan** berisi riwayat Pembelian dan Penjualan. Barang yang terbayar otomatis menjadi `Sold`.
+- **Chat:** tombol **Chat penjual** di detail (bukan untuk pemilik, tamu diminta masuk). **Jual → Chat** menampilkan percakapan dengan jumlah pesan belum dibaca; pesan baru diambil dengan polling tiap 5 detik dan selalu ditampilkan sebagai teks biasa.
+
+AI Disclosure modul ini: [`docs/feat/listings/AI-disclosure.md`](docs/feat/listings/AI-disclosure.md).
 
 ### 2. User Profiles — Victoriano Iman Santosa (`2506544353`)
 
@@ -116,6 +125,11 @@ Semua path pada tabel relatif terhadap `/api/v1/` (misalnya `GET /api/v1/categor
 | Profil | `POST profiles/`; `GET`, `PATCH profiles/me/`; `GET profiles/<user_id>/` |
 | Kategori | `GET categories/` |
 | Listing | `GET`, `POST listings/`; `GET`, `PATCH`, `DELETE listings/<id>/`; `POST listings/<id>/status/`; `GET listings/mine/`; `GET listings/locations/` |
+| Moderasi listing | `GET listings/moderation/`; `POST listings/<id>/moderate/` (hanya moderator) |
+| Foto listing | `POST listings/photos/` (multipart); `GET listings/photos/<uuid>/` |
+| Keranjang | `GET`, `POST cart/`; `DELETE cart/<id>/` |
+| Pesanan | `POST orders/checkout/`; `GET orders/`; `GET orders/<id>/`; `POST orders/<id>/pay/`, `cancel/`, `complete/`; `GET orders/sales/` |
+| Chat | `GET`, `POST chats/`; `GET chats/unread/`; `GET`, `POST chats/<id>/messages/`; `POST chats/<id>/read/` |
 | Favorit | `GET`, `POST favorites/`; `GET`, `PATCH`, `DELETE favorites/<id>/` |
 | Panduan | `GET`, `POST guides/`; `GET guides/my-submissions/`; `GET`, `PUT`, `PATCH`, `DELETE guides/<id>/` |
 | Laporan | `GET`, `POST reports/`; `GET`, `PUT`, `PATCH`, `DELETE reports/<uuid>/` |
@@ -176,7 +190,7 @@ APK hasil build secara default berada di `build/app/outputs/flutter-apk/app-rele
 - Entry point aplikasi: `lib/main.dart`.
 - Navigasi utama dan kerangka halaman: `lib/screens/main_shell.dart`.
 - Klien API bersama: `lib/core/api_config.dart` (alamat backend) dan `lib/core/api_session.dart` (sesi, CSRF, error).
-- Modul listing: `lib/listings/` (`models/`, `services/listing_service.dart`, `screens/`, `widgets/`). Test ada di `test/listings/` dan memakai backend palsu, jadi tidak butuh internet.
+- Modul listing: `lib/listings/` (`models/`, `services/listing_service.dart`, `screens/`, `widgets/`), keranjang dan pesanan di `lib/orders/`, chat di `lib/chats/`. Test inti ada di `test/` dan memakai backend palsu (`test/listings/fake_listing_api.dart`), jadi tidak butuh internet.
 - Modul favorit: `lib/favorites/` (`models/favorite.dart`, `services/favorite_service.dart`, `favorites_store.dart`, `screens/favorites_page.dart`, `widgets/`). Test ada di `test/favorites/` dan memakai backend palsu.
 - Beranda (`lib/screens/beranda_page.dart`) mengambil listing dari API lewat `ListingService` dan memakai tombol hati modul favorit; notifikasi dan kartu jurnal di dalamnya masih lokal. Jurnal (`lib/sustainable_guides/screens/jurnal_page.dart`) masih menampilkan data contoh lokal.
 - Asset gambar dan font aplikasi berada di direktori `assets/`.

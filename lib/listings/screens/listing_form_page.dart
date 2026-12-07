@@ -9,6 +9,7 @@ import '../models/listing_input.dart';
 import '../services/listing_service.dart';
 import '../widgets/listing_image.dart';
 import '../widgets/listing_style.dart';
+import '../widgets/photo_upload_field.dart';
 
 /// Penjelasan kondisi, sama dengan `CONDITION_OPTIONS` di form web.
 const _conditionHints = {
@@ -21,10 +22,18 @@ const _conditionHints = {
 /// Form pasang listing baru atau ubah listing (kalau [initial] diisi).
 /// Mengembalikan [ListingDetail] hasil simpan lewat `Navigator.pop`.
 class ListingFormPage extends StatefulWidget {
-  const ListingFormPage({super.key, required this.service, this.initial});
+  const ListingFormPage({
+    super.key,
+    required this.service,
+    this.initial,
+    this.photoPicker = pickCompressedPhoto,
+  });
 
   final ListingService service;
   final ListingDetail? initial;
+
+  /// Pengambil foto untuk upload; test menggantinya dengan foto palsu.
+  final PhotoPicker photoPicker;
 
   @override
   State<ListingFormPage> createState() => _ListingFormPageState();
@@ -281,6 +290,12 @@ class _ListingFormPageState extends State<ListingFormPage> {
                       if (general != null) _banner(general),
                       _label('Foto'),
                       _imagePreview(),
+                      const SizedBox(height: 10),
+                      PhotoUploadField(
+                        service: widget.service,
+                        picker: widget.photoPicker,
+                        onUploaded: (url) => _imageUrl.text = url,
+                      ),
                       const SizedBox(height: 10),
                       TextFormField(
                         controller: _imageUrl,
