@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
+import '../../favorites/favorites_store.dart';
+import '../../favorites/widgets/favorite_button.dart';
 import '../models/listing.dart';
 import '../services/listing_service.dart';
 import '../utils/format.dart';
@@ -209,6 +211,25 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
                 ),
               ),
             ),
+            actions: [
+              // Backend hanya menerima favorit untuk listing Available milik
+              // orang lain; favorit lama tetap bisa dihapus setelah terjual.
+              if (!listing.isOwner &&
+                  (listing.isAvailable ||
+                      FavoritesStore.of(
+                        widget.service.session,
+                      ).isFavorited(listing.id, fallback: listing.isFavorited)))
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FavoriteButton(
+                    session: widget.service.session,
+                    listingId: listing.id,
+                    initial: listing.isFavorited,
+                    dimension: 40,
+                    iconSize: 22,
+                  ),
+                ),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               background: ListingImage(url: listing.imageUrl, radius: 0),
             ),
