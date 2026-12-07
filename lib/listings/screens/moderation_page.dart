@@ -7,6 +7,7 @@ import '../utils/format.dart';
 import '../widgets/listing_image.dart';
 import '../widgets/listing_style.dart';
 import 'listing_detail_page.dart';
+import 'report_moderation_tab.dart';
 
 /// Tab status di halaman moderasi. Nilai kosong = semua status.
 const _statusTabs = [
@@ -240,26 +241,44 @@ class _ModerationPageState extends State<ModerationPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Moderasi listing'),
-        backgroundColor: const Color(0xFFFBF8F3),
-        surfaceTintColor: Colors.transparent,
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Moderasi listing'),
+          backgroundColor: const Color(0xFFFBF8F3),
+          surfaceTintColor: Colors.transparent,
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Listing'),
+              Tab(text: 'Laporan'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _listingTab(),
+            ReportModerationTab(service: widget.service),
+          ],
+        ),
       ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: RefreshIndicator(
-              onRefresh: _reload,
-              child: CustomScrollView(
-                controller: _scroll,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverToBoxAdapter(child: _header()),
-                  ..._results(),
-                ],
-              ),
+    );
+  }
+
+  Widget _listingTab() {
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: RefreshIndicator(
+            onRefresh: _reload,
+            child: CustomScrollView(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(child: _header()),
+                ..._results(),
+              ],
             ),
           ),
         ),

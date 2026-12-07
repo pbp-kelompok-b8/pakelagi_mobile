@@ -343,6 +343,31 @@ class FakeListingApi {
         'has_more': false,
       });
     }
+    if (path == '/api/v1/reports/') {
+      // Seperti API modul Reports: superuser melihat semua laporan.
+      return _json([
+        {
+          'id': 'rep-1',
+          'reporter': 5,
+          'listing': 31,
+          'listing_title': 'Kemeja flanel 31',
+          'reason': 'Counterfeit',
+          'description': 'Foto diambil dari internet.',
+          'status': 'open',
+          'created_at': '2026-12-06T10:00:00Z',
+        },
+        {
+          'id': 'rep-2',
+          'reporter': 6,
+          'listing': 32,
+          'listing_title': 'Kemeja flanel 32',
+          'reason': 'Misleading',
+          'description': 'Ukuran tidak sesuai.',
+          'status': 'resolved',
+          'created_at': '2026-12-01T10:00:00Z',
+        },
+      ]);
+    }
     if (path == '/api/v1/listings/moderation/') {
       if (!loggedIn || !moderator) {
         return _json({

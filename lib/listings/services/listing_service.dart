@@ -2,6 +2,7 @@ import '../../core/api_session.dart';
 import '../models/listing.dart';
 import '../models/listing_filter.dart';
 import '../models/listing_input.dart';
+import '../models/listing_report.dart';
 
 /// Tab "Listing saya", sama dengan `MINE_TABS` di backend. Nilai kosong = semua.
 enum MineTab {
@@ -138,6 +139,21 @@ class ListingService {
       }
     }
     return session.isModerator;
+  }
+
+  /// Laporan listing untuk moderator. API modul Reports mengembalikan semua
+  /// laporan untuk superuser (tanpa paginasi); yang masih aktif didahulukan.
+  Future<List<ListingReport>> fetchReports() async {
+    final data = await session.getJson('reports/');
+    final rows = data is List ? data : const [];
+    final reports = [for (final row in rows) ListingReport.fromJson(row)];
+    reports.sort((a, b) {
+      if (a.isActive != b.isActive) return a.isActive ? -1 : 1;
+      final aTime = a.createdAt ?? DateTime(0);
+      final bTime = b.createdAt ?? DateTime(0);
+      return bTime.compareTo(aTime); // terbaru dulu
+    });
+    return reports;
   }
 
   /// Unggah foto (sudah dikompres di klien). Server memperkecil foto ke

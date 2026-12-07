@@ -67,4 +67,35 @@ void main() {
     expect(find.text('Munculkan'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('dari detail laporan, moderator menyembunyikan listing', (
+    tester,
+  ) async {
+    final api = await _pumpLoggedIn(tester, moderator: true);
+    await tester.tap(find.text('Moderasi'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Laporan'));
+    await tester.pumpAndSettle();
+    // Default hanya laporan yang masih perlu ditindak.
+    expect(find.text('Perlu ditindak (1)'), findsOneWidget);
+    expect(find.text('Kemeja flanel 32'), findsNothing);
+
+    await tester.tap(find.text('Kemeja flanel 31'));
+    await tester.pumpAndSettle();
+    expect(find.text('Barang palsu'), findsOneWidget);
+    expect(find.text('Foto diambil dari internet.'), findsOneWidget);
+
+    await tester.tap(find.text('Sembunyikan listing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sembunyikan'));
+    await tester.pumpAndSettle();
+    expect(
+      api.requestsTo('/api/v1/listings/31/moderate/', 'POST'),
+      hasLength(1),
+    );
+    expect(api.moderationStatuses[31], 'Hidden');
+    expect(find.text('Munculkan listing'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
