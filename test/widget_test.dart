@@ -114,7 +114,9 @@ void main() {
     expect(find.text('Daftar akun baru'), findsOneWidget);
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
-    expect(find.text('Masuk — pratinjau tampilan saja.'), findsOneWidget);
+    expect(find.text('Selamat datang kembali.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Beranda'));
     await tester.pumpAndSettle();
