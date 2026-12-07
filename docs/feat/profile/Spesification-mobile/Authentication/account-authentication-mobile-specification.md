@@ -147,12 +147,12 @@ Checklist ini memecah alur autentikasi menjadi pekerjaan implementasi dan verifi
 
 ### Layar Masuk dan pemulihan sesi
 
-- [ ] Layar Masuk mengikuti `Masuk-template.txt`: username, password tersamarkan, tombol Masuk, tautan Daftar, dan pesan error.
-- [ ] Kredensial salah dan akun nonaktif menampilkan pesan generik yang sama.
-- [ ] Login sukses menyimpan state sesi dan memilih onboarding atau tujuan lokal aman berdasar `profile_complete`.
-- [ ] Tidak ada redirect yang menerima URL eksternal bebas dari input/parameter klien.
-- [ ] Sesi kadaluarsa dibedakan dari profil belum lengkap; sesi yang tidak valid dibersihkan dan pengguna diminta masuk kembali.
-- [ ] Logout melakukan POST, membersihkan state lokal walau jaringan gagal, dan tidak menghapus akun atau sesi perangkat lain.
+- [x] Layar Masuk mengikuti `Masuk-template.txt`: username, password tersamarkan, tombol Masuk, tautan Daftar, dan pesan error.
+- [x] Kredensial salah dan akun nonaktif menampilkan pesan generik yang sama.
+- [x] Login sukses menyimpan state sesi dan memilih onboarding atau tujuan lokal aman berdasar `profile_complete`.
+- [x] Tidak ada redirect yang menerima URL eksternal bebas dari input/parameter klien.
+- [x] Sesi kadaluarsa dibedakan dari profil belum lengkap; sesi yang tidak valid dibersihkan dan pengguna diminta masuk kembali.
+- [x] Logout melakukan POST, membersihkan state lokal walau jaringan gagal, dan tidak menghapus akun atau sesi perangkat lain.
 
 ### Navigasi dan pengujian
 
