@@ -11,6 +11,7 @@ class ApiException implements Exception {
   const ApiException(
     this.message, {
     this.statusCode,
+    this.code,
     this.fieldErrors = const {},
   });
 
@@ -19,6 +20,9 @@ class ApiException implements Exception {
   /// `{"error": {"code": ..., "message": ..., "fields": {...}}}` (API akun).
   factory ApiException.fromResponse(http.Response response) {
     final status = response.statusCode;
+    if (status >= 500) {
+      return ApiException(_defaultMessage(status), statusCode: status);
+    }
     Object? body;
     try {
       body = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
@@ -27,10 +31,12 @@ class ApiException implements Exception {
     }
 
     String? message;
+    String? code;
     var fields = <String, List<String>>{};
     if (body is Map) {
       final error = body['error'];
       if (error is Map) {
+        code = _asText(error['code']);
         message = _asText(error['message']);
         fields = _fieldErrors(error['fields']);
       } else if (body['detail'] != null) {
@@ -54,6 +60,7 @@ class ApiException implements Exception {
     return ApiException(
       message ?? _defaultMessage(status, hasFields: fields.isNotEmpty),
       statusCode: status,
+      code: code,
       fieldErrors: fields,
     );
   }
@@ -62,6 +69,7 @@ class ApiException implements Exception {
 
   /// `null` berarti request tidak sampai ke server (offline, timeout, dst.).
   final int? statusCode;
+  final String? code;
 
   /// Error per field dari validasi form backend, misalnya `{"title": [...]}`.
   final Map<String, List<String>> fieldErrors;
@@ -73,7 +81,9 @@ class ApiException implements Exception {
   /// lengkap ...") juga mengandungnya, sehingga sesi habis ikut terbaca
   /// sebagai profil belum lengkap.
   bool get isProfileIncomplete =>
-      statusCode == 403 && message.toLowerCase().contains('lengkapi profil');
+      statusCode == 403 &&
+      (code == 'profile_incomplete' ||
+          (code == null && message.toLowerCase().contains('lengkapi profil')));
 
   String? fieldError(String field) {
     final messages = fieldErrors[field];
@@ -156,6 +166,22 @@ class ApiSession extends ChangeNotifier {
 
   SessionAccount? _account;
   bool _profileComplete = false;
+  bool _isModerator = false;
+  String? _next;
+  String _displayName = '';
+
+  String get displayName => _displayName;
+
+  /// Ringkasan in-memory dari modul profil, bukan penyimpanan profil persisten.
+  void updateProfileSummary({required String displayName}) {
+    _displayName = displayName;
+    notifyListeners();
+  }
+
+  bool get isModerator => _isModerator;
+
+  /// Petunjuk endpoint lokal saja; bukan URL redirect bebas.
+  String? get next => _next;
 
   SessionAccount? get account => _account;
   bool get isLoggedIn => _account != null;
@@ -191,37 +217,105 @@ class ApiSession extends ChangeNotifier {
   Future<dynamic> sendJson(String method, String path, {Object? body}) async {
     await _ensureCsrfToken();
     final response = await _send(method, apiUri(path), body: body);
+    if (response.statusCode == 403) {
+      final error = ApiException.fromResponse(response);
+      if (error.code == 'csrf_failed' ||
+          response.body.toLowerCase().contains('csrf')) {
+        _cookies.remove('csrftoken');
+        try {
+          await _ensureCsrfToken();
+        } on ApiException {
+          // Biarkan percobaan berikutnya mengambil token; POST tidak diulang.
+        }
+      }
+    }
     return _decode(response);
   }
 
-  Future<SessionAccount> login(String username, String password) async {
+  Future<SessionAccount> register(
+    String username,
+    String password,
+    String passwordConfirmation,
+  ) async {
     final data = await sendJson(
       'POST',
-      'accounts/login/',
-      body: {'username': username, 'password': password},
+      'accounts/register/',
+      body: {
+        'username': username.trim(),
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+      },
     );
+    if (data is! Map<String, dynamic> || data['account'] is! Map) {
+      throw const ApiException('Respons registrasi dari server tidak valid.');
+    }
+    _account = SessionAccount.fromJson(
+      Map<String, dynamic>.from(data['account'] as Map),
+    );
+    _displayName = '';
+    _profileComplete = data['profile_complete'] == true;
+    _isModerator = data['is_moderator'] == true;
+    _next = data['next'] == '/api/v1/profiles/' ? '/api/v1/profiles/' : null;
+    notifyListeners();
+    return _account!;
+  }
+
+  Future<SessionAccount> login(String username, String password) async {
+    dynamic data;
+    try {
+      data = await sendJson(
+        'POST',
+        'accounts/login/',
+        body: {'username': username.trim(), 'password': password},
+      );
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        throw const ApiException(
+          'Username atau kata sandi belum cocok. Coba lagi.',
+          statusCode: 401,
+          code: 'invalid_credentials',
+        );
+      }
+      rethrow;
+    }
     if (data is! Map<String, dynamic> || data['account'] is! Map) {
       throw const ApiException('Respons login dari server tidak valid.');
     }
     _account = SessionAccount.fromJson(
       Map<String, dynamic>.from(data['account'] as Map),
     );
+    _displayName = '';
     _profileComplete = data['profile_complete'] == true;
+    _isModerator = data['is_moderator'] == true;
+    final expectedNext = _profileComplete
+        ? '/api/v1/profiles/me/'
+        : '/api/v1/profiles/';
+    _next = data['next'] == expectedNext ? expectedNext : null;
     notifyListeners();
     return _account!;
   }
 
-  Future<void> logout() async {
+  /// Error aman dikembalikan agar pemanggil dapat memberi feedback tanpa
+  /// membuat pemanggil lama yang mengabaikan hasil melempar error tak tertangani.
+  Future<ApiException?> logout() async {
     try {
-      if (isLoggedIn) await sendJson('POST', 'accounts/logout/');
-    } on ApiException {
-      // Sesi lokal tetap dihapus walaupun server tidak bisa dihubungi.
+      await sendJson('POST', 'accounts/logout/');
+      return null;
+    } on ApiException catch (error) {
+      return error;
     } finally {
-      _cookies.clear();
-      _account = null;
-      _profileComplete = false;
-      notifyListeners();
+      markSessionExpired();
     }
+  }
+
+  void markSessionExpired() {
+    _cookies.clear();
+    _account = null;
+    _profileComplete = false;
+    _isModerator = false;
+    _displayName = '';
+    _next = null;
+    notifyListeners();
   }
 
   Future<void> _ensureCsrfToken() async {
@@ -285,7 +379,18 @@ class ApiSession extends ChangeNotifier {
   dynamic _decode(http.Response response) {
     final status = response.statusCode;
     if (status < 200 || status >= 300) {
-      throw ApiException.fromResponse(response);
+      final error = ApiException.fromResponse(response);
+      if (status == 401 ||
+          (status == 403 &&
+              const {
+                'not_authenticated',
+                'session_expired',
+              }.contains(error.code))) {
+        markSessionExpired();
+      } else if (error.isProfileIncomplete) {
+        setProfileComplete(false);
+      }
+      throw error;
     }
     if (response.bodyBytes.isEmpty) return null;
     try {
