@@ -1,13 +1,47 @@
 import 'package:flutter/material.dart';
 
+import '../core/api_session.dart';
+import '../listings/widgets/listing_login_sheet.dart';
+import 'register_page.dart';
+
 const _ink = Color(0xFF1D1A16);
 const _border = Color(0xFFECE5D9);
 
-/// Guest-only account view. Authentication is intentionally not implemented.
+/// Ajakan autentikasi untuk Guest.
 class AkunGuestView extends StatelessWidget {
   const AkunGuestView({super.key, required this.onOpenJournal});
 
   final VoidCallback onOpenJournal;
+
+  void _openRegister(BuildContext context) {
+    final session = ApiSession.instance;
+    if (session.isLoggedIn) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (routeContext) => RegisterPage(
+          session: session,
+          onLogin: () {
+            Navigator.of(routeContext).pop();
+            showListingLoginSheet(context, session);
+          },
+          onRegistered: () =>
+              Navigator.of(routeContext).pushReplacement<void, void>(
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('Lengkapi profil')),
+                    body: const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'Akun berhasil dibuat dan kamu sudah masuk. Lengkapi nama tampilan untuk menjadi Member. Form profil belum tersedia; kamu tetap masuk jika meninggalkan halaman ini.',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+        ),
+      ),
+    );
+  }
 
   void _preview(BuildContext context, String title) {
     ScaffoldMessenger.of(context)
@@ -101,7 +135,7 @@ class AkunGuestView extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      onPressed: () => _preview(context, 'Daftar akun baru'),
+                      onPressed: () => _openRegister(context),
                       child: const Text('Daftar akun baru'),
                     ),
                   ),

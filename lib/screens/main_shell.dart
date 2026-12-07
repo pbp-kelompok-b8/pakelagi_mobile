@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/api_session.dart';
 import '../favorites/screens/favorites_page.dart';
 import '../listings/models/listing_filter.dart';
 import '../listings/screens/listing_catalog_page.dart';
@@ -90,30 +91,44 @@ class _MainShellState extends State<MainShell> {
             ListingCatalogPage(service: _listings, request: _catalogRequest),
             MyListingsPage(service: _listings),
             const JurnalPage(),
-            _ModulePreview(
-              title: 'Profil dan Akun',
-              description:
-                  'Informasi profil dan pengaturan akun akan tampil di sini.',
-              action: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _openFavorites,
-                    icon: const Icon(Icons.favorite_border_rounded),
-                    label: const Text('Favorit'),
+            Column(
+              children: [
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: ApiSession.instance,
+                    builder: (_, _) => ApiSession.instance.isLoggedIn
+                        ? _ModulePreview(
+                            title: 'Profil dan Akun',
+                            description: ApiSession.instance.profileComplete
+                                ? 'Informasi profil dan pengaturan akun akan tampil di sini.'
+                                : 'Kamu sudah masuk. Lengkapi nama tampilan untuk menjadi Member. Form profil belum tersedia.',
+                          )
+                        : AkunGuestView(
+                            onOpenJournal: () => _select(_Tab.jurnal),
+                          ),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => _openModule(
-                      'Laporan dan Moderasi',
-                      'Pelaporan listing dan status laporan akan tersedia di sini.',
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _openFavorites,
+                      icon: const Icon(Icons.favorite_border_rounded),
+                      label: const Text('Favorit'),
                     ),
-                    icon: const Icon(Icons.flag_outlined),
-                    label: const Text('Laporan'),
-                  ),
-                ],
-              ),
+                    OutlinedButton.icon(
+                      onPressed: () => _openModule(
+                        'Laporan dan Moderasi',
+                        'Pelaporan listing dan status laporan akan tersedia di sini.',
+                      ),
+                      icon: const Icon(Icons.flag_outlined),
+                      label: const Text('Laporan'),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
         ),
