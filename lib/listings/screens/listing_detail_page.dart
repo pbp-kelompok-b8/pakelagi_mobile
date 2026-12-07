@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../chats/screens/chat_page.dart';
+import '../../chats/services/chat_service.dart';
 import '../../core/api_session.dart';
 import '../../orders/screens/cart_page.dart';
 import '../../orders/services/order_service.dart';
@@ -36,6 +38,7 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
   bool _buying = false;
 
   late final OrderService _orders = OrderService(widget.service.session);
+  late final ChatService _chats = ChatService(widget.service.session);
 
   ApiSession get _session => widget.service.session;
 
@@ -92,6 +95,38 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
     } finally {
       if (mounted) setState(() => _buying = false);
     }
+  }
+
+  /// Buka chat dengan penjual: pakai percakapan lama bila ada (`chat_id`),
+  /// kalau belum, buat lewat `POST chats/`.
+  Future<void> _openChat(ListingDetail listing) async {
+    if (!await _ensureLoggedIn()) return;
+    final current = _listing ?? listing;
+    if (current.isOwner) return; // tidak bisa chat listing sendiri
+    var chatId = current.chatId;
+    if (chatId == null) {
+      setState(() => _buying = true);
+      try {
+        chatId = (await _chats.start(current.id)).id;
+        if (!mounted) return;
+        setState(() => _listing = _listing?.copyWith(chatId: () => chatId));
+      } on ApiException catch (e) {
+        if (mounted) _toast(e.message);
+        return;
+      } finally {
+        if (mounted) setState(() => _buying = false);
+      }
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatPage(
+          service: _chats,
+          conversationId: chatId!,
+          title: '${current.seller.displayName} · ${current.title}',
+        ),
+      ),
+    );
   }
 
   Future<void> _openCart() async {
@@ -391,8 +426,8 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
     );
   }
 
-  /// Aksi pembeli: keranjang (dan chat di commit berikutnya). Tidak tampil
-  /// untuk pemilik; listing yang sudah terjual tidak bisa masuk keranjang.
+  /// Aksi pembeli: keranjang dan chat. Tidak tampil untuk pemilik; listing
+  /// yang sudah terjual tidak bisa masuk keranjang atau memulai chat baru.
   Widget _buyerPanel(ListingDetail listing) {
     final inCart = listing.cartItemId != null;
     return Wrap(
@@ -411,6 +446,12 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
             onPressed: _openCart,
             icon: const Icon(Icons.shopping_bag_outlined, size: 18),
             label: const Text('Lihat keranjang'),
+          ),
+        if (listing.isAvailable || listing.chatId != null)
+          OutlinedButton.icon(
+            onPressed: _buying ? null : () => _openChat(listing),
+            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+            label: const Text('Chat penjual'),
           ),
         if (!listing.isAvailable)
           const Text(

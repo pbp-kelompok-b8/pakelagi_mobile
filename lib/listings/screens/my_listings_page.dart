@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../chats/screens/chat_list_page.dart';
+import '../../chats/services/chat_service.dart';
 import '../../core/api_session.dart';
 import '../../orders/screens/cart_page.dart';
 import '../../orders/screens/orders_page.dart';
@@ -387,6 +389,12 @@ class _MineViewState extends State<_MineView> {
           Icons.receipt_long_outlined,
           'Pesanan',
           () => _open(OrdersPage(service: orders)),
+        ),
+        (
+          Icons.chat_bubble_outline_rounded,
+          'Chat',
+          () =>
+              _open(ChatListPage(service: ChatService(widget.service.session))),
         ),
         if (widget.service.session.isModerator)
           (

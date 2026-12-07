@@ -43,6 +43,19 @@ class FakeListingApi {
   /// Pembayaran berikutnya kalah rebutan: barang sudah dibeli orang lain.
   bool loseNextPurchase = false;
 
+  /// Percakapan palsu: id -> pesan (map seperti JSON backend).
+  final Map<int, List<Map<String, dynamic>>> chats = {};
+  int _nextMessageId = 1;
+
+  /// Penjual (id 1) membalas di percakapan [chatId] tanpa lewat aplikasi.
+  void sellerReplies(int chatId, String body) => chats[chatId]!.add({
+    'id': _nextMessageId++,
+    'sender_id': 1,
+    'body': body,
+    'created_at': '2026-12-07T10:00:00Z',
+    'read_at': null,
+  });
+
   late final ApiSession session = ApiSession(
     baseUrl: 'https://pakelagi.test',
     client: MockClient(_handle),
@@ -285,6 +298,50 @@ class FakeListingApi {
     }
     if (path == '/api/v1/orders/sales/') {
       return _json({'count': 0, 'next': null, 'results': []});
+    }
+    if (path == '/api/v1/chats/' && method == 'POST') {
+      if (!loggedIn) return _json({'detail': 'Masuk dulu.'}, 403);
+      final listingId = (jsonDecode(request.body) as Map)['listing_id'] as int;
+      final id = listingId; // satu percakapan per listing di backend palsu
+      final created = !chats.containsKey(id);
+      chats.putIfAbsent(id, () => []);
+      return _json({
+        'id': id,
+        'role': 'buyer',
+        'listing': card(listingId),
+        'other': {'id': 1, 'display_name': 'Nina Arum'},
+        'last_message': null,
+        'unread_count': 0,
+      }, created ? 201 : 200);
+    }
+    final chatMessages = RegExp(r'^/api/v1/chats/(\d+)/(messages|read)/$')
+        .firstMatch(path);
+    if (chatMessages != null) {
+      final id = int.parse(chatMessages.group(1)!);
+      final messages = chats[id];
+      if (messages == null) return _json({'detail': 'Not found.'}, 404);
+      if (chatMessages.group(2) == 'read') return _json({'unread_count': 0});
+      if (method == 'POST') {
+        final body = ((jsonDecode(request.body) as Map)['body'] as String)
+            .trim();
+        final message = {
+          'id': _nextMessageId++,
+          'sender_id': 9, // akun 'nugraha' di backend palsu
+          'body': body,
+          'created_at': '2026-12-07T10:00:00Z',
+          'read_at': null,
+        };
+        messages.add(message);
+        return _json(message, 201);
+      }
+      final after = int.tryParse(request.url.queryParameters['after'] ?? '');
+      return _json({
+        'results': [
+          for (final m in messages)
+            if (after == null || (m['id'] as int) > after) m,
+        ],
+        'has_more': false,
+      });
     }
     if (path == '/api/v1/listings/moderation/') {
       if (!loggedIn || !moderator) {
