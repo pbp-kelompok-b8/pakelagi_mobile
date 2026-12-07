@@ -137,13 +137,13 @@ Checklist ini memecah alur autentikasi menjadi pekerjaan implementasi dan verifi
 
 ### Layar Daftar dan validasi
 
-- [ ] Layar Daftar mengikuti konten utama `Daftar-template.txt`: username, kata sandi, ulangi kata sandi, catatan privasi email akun, tombol Buat akun, dan tautan Masuk.
-- [ ] Username wajib dan ditrim; password wajib tetapi tidak di-trim atau diubah.
-- [ ] Validasi lokal menolak field kosong dan konfirmasi password yang tidak sama; validasi password Django tetap dijalankan server.
-- [ ] Respons `400` menampilkan error per field (termasuk username duplikat/password) tanpa mengungkap data akun lain.
-- [ ] Email akun tidak wajib di layar Daftar selama desain tidak menyediakan field tersebut.
-- [ ] Tombol submit menampilkan loading dan mencegah request ganda; input non-sensitif tetap dapat diperbaiki setelah gagal.
-- [ ] Registrasi sukses membuat sesi dan membuka onboarding profil, bukan langsung memberikan akses Member.
+- [x] Layar Daftar mengikuti konten utama `Daftar-template.txt`: username, kata sandi, ulangi kata sandi, catatan privasi email akun, tombol Buat akun, dan tautan Masuk.
+- [x] Username wajib dan ditrim; password wajib tetapi tidak di-trim atau diubah.
+- [x] Validasi lokal menolak field kosong dan konfirmasi password yang tidak sama; validasi password Django tetap dijalankan server.
+- [x] Respons `400` menampilkan error per field (termasuk username duplikat/password) tanpa mengungkap data akun lain.
+- [x] Email akun tidak wajib di layar Daftar selama desain tidak menyediakan field tersebut.
+- [x] Tombol submit menampilkan loading dan mencegah request ganda; input non-sensitif tetap dapat diperbaiki setelah gagal.
+- [x] Registrasi sukses membuat sesi dan membuka onboarding profil, bukan langsung memberikan akses Member.
 
 ### Layar Masuk dan pemulihan sesi
 
