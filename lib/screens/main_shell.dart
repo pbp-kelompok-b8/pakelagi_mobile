@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../listings/models/listing_filter.dart';
+import '../listings/screens/listing_catalog_page.dart';
+import '../listings/screens/my_listings_page.dart';
+import '../listings/services/listing_service.dart';
 import '../sustainable_guides/screens/jurnal_page.dart';
 import 'beranda_page.dart';
 import 'akun_guest_view.dart';
@@ -7,7 +11,10 @@ import 'akun_guest_view.dart';
 enum _Tab { beranda, katalog, jual, jurnal, akun }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  const MainShell({super.key, this.listingService});
+
+  /// Bisa diganti di test supaya tidak memanggil server sungguhan.
+  final ListingService? listingService;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -15,6 +22,22 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   _Tab _tab = _Tab.beranda;
+  late final ListingService _listings =
+      widget.listingService ?? ListingService();
+
+  /// Filter yang diminta Beranda untuk tab Katalog.
+  final _catalogRequest = ValueNotifier<ListingFilter?>(null);
+
+  @override
+  void dispose() {
+    _catalogRequest.dispose();
+    super.dispose();
+  }
+
+  void _browse(ListingFilter filter) {
+    _catalogRequest.value = filter;
+    _select(_Tab.katalog);
+  }
 
   void _select(_Tab tab) {
     if (tab == _tab) return;
@@ -47,6 +70,8 @@ class _MainShellState extends State<MainShell> {
           index: _tab.index,
           children: [
             BerandaPage(
+              service: _listings,
+              onBrowse: _browse,
               onOpenFavorites: () => _openModule(
                 'Favorit Tersimpan',
                 'Daftar listing yang kamu simpan akan tampil di sini.',
@@ -55,14 +80,8 @@ class _MainShellState extends State<MainShell> {
               onOpenJournal: () => _select(_Tab.jurnal),
               onOpenSell: () => _select(_Tab.jual),
             ),
-            const _ModulePreview(
-              title: 'Katalog Pakaian',
-              description: 'Daftar pakaian preloved akan tampil di sini.',
-            ),
-            const _ModulePreview(
-              title: 'Pasang Listing',
-              description: 'Form untuk memasang listing akan tersedia di sini.',
-            ),
+            ListingCatalogPage(service: _listings, request: _catalogRequest),
+            MyListingsPage(service: _listings),
             const JurnalPage(),
             AkunGuestView(onOpenJournal: () => _select(_Tab.jurnal)),
           ],
