@@ -181,5 +181,76 @@ void main() {
         ),
       );
     });
+
+    test('upload multipart mengirim file, CSRF, dan progres', () async {
+      late http.Request upload;
+      final session = ApiSession(
+        baseUrl: _base,
+        client: MockClient((request) async {
+          if (request.url.path == '/accounts/login/') {
+            return http.Response(
+              '',
+              200,
+              headers: {'set-cookie': 'csrftoken=tok; Path=/'},
+            );
+          }
+          upload = request;
+          return http.Response('{"id": "abc", "url": "https://x/abc/"}', 201);
+        }),
+      );
+      final progress = <double>[];
+
+      final data = await session.sendMultipart(
+        'listings/photos/',
+        field: 'image',
+        bytes: List<int>.filled(2048, 7),
+        filename: 'foto.jpg',
+        onProgress: progress.add,
+      );
+
+      expect(data, {'id': 'abc', 'url': 'https://x/abc/'});
+      expect(upload.url.path, '/api/v1/listings/photos/');
+      expect(upload.headers['X-CSRFToken'], 'tok');
+      expect(upload.headers['content-type'], startsWith('multipart/form-data'));
+      expect(
+        utf8.decode(upload.bodyBytes, allowMalformed: true),
+        contains('name="image"; filename="foto.jpg"'),
+      );
+      expect(progress, isNotEmpty);
+      expect(progress.last, 1.0);
+    });
+
+    test(
+      'flag moderator dibaca dari respons login dan hilang saat logout',
+      () async {
+        final session = ApiSession(
+          baseUrl: _base,
+          client: MockClient((request) async {
+            if (request.url.path == '/accounts/login/') {
+              return http.Response(
+                '',
+                200,
+                headers: {'set-cookie': 'csrftoken=tok; Path=/'},
+              );
+            }
+            if (request.url.path == '/api/v1/accounts/login/') {
+              return http.Response(
+                jsonEncode({
+                  'account': {'id': 1, 'username': 'admin', 'email': ''},
+                  'profile_complete': true,
+                  'is_moderator': true,
+                }),
+                200,
+              );
+            }
+            return http.Response('', 204);
+          }),
+        );
+        await session.login('admin', 'rahasia');
+        expect(session.isModerator, isTrue);
+        await session.logout();
+        expect(session.isModerator, isFalse);
+      },
+    );
   });
 }
