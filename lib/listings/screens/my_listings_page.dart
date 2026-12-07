@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
+import '../../orders/screens/cart_page.dart';
+import '../../orders/screens/orders_page.dart';
+import '../../orders/services/order_service.dart';
 import '../models/listing.dart';
 import '../services/listing_service.dart';
 import '../widgets/listing_card.dart';
@@ -373,7 +376,18 @@ class _MineViewState extends State<_MineView> {
   Widget _shortcuts() => ListenableBuilder(
     listenable: widget.service.session,
     builder: (context, _) {
+      final orders = OrderService(widget.service.session);
       final items = <(IconData, String, VoidCallback)>[
+        (
+          Icons.shopping_bag_outlined,
+          'Keranjang',
+          () => _open(CartPage(service: orders)),
+        ),
+        (
+          Icons.receipt_long_outlined,
+          'Pesanan',
+          () => _open(OrdersPage(service: orders)),
+        ),
         if (widget.service.session.isModerator)
           (
             Icons.shield_outlined,
@@ -382,24 +396,23 @@ class _MineViewState extends State<_MineView> {
           ),
       ];
       if (items.isEmpty) return const SizedBox.shrink();
-      return SizedBox(
-        height: 48,
-        child: ListView.separated(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-          scrollDirection: Axis.horizontal,
-          itemCount: items.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (context, index) {
-            final (icon, label, onTap) = items[index];
-            return ActionChip(
-              avatar: Icon(icon, size: 18, color: ListingColors.ink),
-              label: Text(label),
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: ListingColors.border),
-              shape: const StadiumBorder(),
-              onPressed: onTap,
-            );
-          },
+      // Wrap (bukan list horizontal) supaya semua pintasan selalu terlihat.
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (icon, label, onTap) in items)
+              ActionChip(
+                avatar: Icon(icon, size: 18, color: ListingColors.ink),
+                label: Text(label),
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: ListingColors.border),
+                shape: const StadiumBorder(),
+                onPressed: onTap,
+              ),
+          ],
         ),
       );
     },

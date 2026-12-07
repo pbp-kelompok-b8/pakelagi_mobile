@@ -32,6 +32,17 @@ class FakeListingApi {
   /// Upload foto berikutnya ditolak server (400).
   bool failUpload = false;
 
+  /// Keranjang palsu: id item -> id listing.
+  final Map<int, int> cart = {};
+  int _nextCartId = 1;
+
+  /// Pesanan palsu: id pesanan -> status.
+  final Map<int, String> orders = {};
+  final Map<int, List<int>> _orderListings = {};
+
+  /// Pembayaran berikutnya kalah rebutan: barang sudah dibeli orang lain.
+  bool loseNextPurchase = false;
+
   late final ApiSession session = ApiSession(
     baseUrl: 'https://pakelagi.test',
     client: MockClient(_handle),
@@ -74,7 +85,33 @@ class FakeListingApi {
     'is_owner': owner,
     'latitude': null,
     'longitude': null,
+    'cart_item_id': cart.entries
+        .where((e) => e.value == id)
+        .map((e) => e.key)
+        .firstOrNull,
+    'chat_id': null,
   };
+
+  Map<String, dynamic> _order(int id) {
+    final listings = _orderListings[id] ?? const [];
+    return {
+      'id': id,
+      'status': orders[id],
+      'payment_result': orders[id] == 'paid' ? 'success' : null,
+      'payment_reference': orders[id] == 'paid' ? 'SIM-TEST01' : null,
+      'total': listings.fold<int>(0, (sum, l) => sum + 85000 + l),
+      'items': [
+        for (final l in listings)
+          {
+            'listing_id': l,
+            'title': 'Kemeja flanel $l',
+            'price': 85000 + l,
+            'image_url': '',
+            'seller': {'id': 1, 'display_name': 'Nina Arum'},
+          },
+      ],
+    };
+  }
 
   http.Response _json(Object body, [int code = 200]) => http.Response(
     jsonEncode(body),
@@ -164,6 +201,90 @@ class FakeListingApi {
       }
       owner = true;
       return _json({...detail(50), 'title': body['title']}, 201);
+    }
+    if (path == '/api/v1/cart/') {
+      if (!loggedIn) return _json({'detail': 'Masuk dulu.'}, 403);
+      if (method == 'POST') {
+        final listingId =
+            (jsonDecode(request.body) as Map)['listing_id'] as int;
+        final existing = cart.entries.where((e) => e.value == listingId);
+        final id = existing.isEmpty ? _nextCartId++ : existing.first.key;
+        cart[id] = listingId;
+        return _json({
+          'id': id,
+          'available': true,
+          'unavailable_reason': null,
+          'listing': card(listingId),
+        }, existing.isEmpty ? 201 : 200);
+      }
+      return _json({
+        'items': [
+          for (final e in cart.entries)
+            {
+              'id': e.key,
+              'available': true,
+              'unavailable_reason': null,
+              'listing': {
+                ...card(e.value),
+                'seller': {'id': 1, 'display_name': 'Nina Arum'},
+              },
+            },
+        ],
+        'count': cart.length,
+        'total_available': cart.values.fold<int>(0, (s, l) => s + 85000 + l),
+      });
+    }
+    final cartItem = RegExp(r'^/api/v1/cart/(\d+)/$').firstMatch(path);
+    if (cartItem != null && method == 'DELETE') {
+      cart.remove(int.parse(cartItem.group(1)!));
+      return http.Response('', 204);
+    }
+    if (path == '/api/v1/orders/checkout/') {
+      if (cart.isEmpty) {
+        return _json({'detail': 'Tidak ada barang di keranjang.'}, 400);
+      }
+      final id = orders.length + 1;
+      orders[id] = 'pending_payment';
+      _orderListings[id] = cart.values.toList();
+      cart.clear();
+      return _json(_order(id), 201);
+    }
+    final orderAction = RegExp(r'^/api/v1/orders/(\d+)/(pay|cancel|complete)/$')
+        .firstMatch(path);
+    if (orderAction != null) {
+      final id = int.parse(orderAction.group(1)!);
+      switch (orderAction.group(2)) {
+        case 'pay':
+          if (loseNextPurchase) {
+            orders[id] = 'cancelled';
+            return _json({
+              'detail': 'Barang sudah dibeli orang lain. Pesanan dibatalkan.',
+              'unavailable': _orderListings[id],
+            }, 409);
+          }
+          final failure =
+              (jsonDecode(request.body) as Map)['simulate'] == 'failure';
+          if (!failure) orders[id] = 'paid';
+          return _json({
+            ..._order(id),
+            if (failure) 'payment_result': 'failed',
+          });
+        case 'cancel':
+          orders[id] = 'cancelled';
+        case 'complete':
+          orders[id] = 'completed';
+      }
+      return _json(_order(id));
+    }
+    if (path == '/api/v1/orders/') {
+      return _json({
+        'count': orders.length,
+        'next': null,
+        'results': [for (final id in orders.keys.toList().reversed) _order(id)],
+      });
+    }
+    if (path == '/api/v1/orders/sales/') {
+      return _json({'count': 0, 'next': null, 'results': []});
     }
     if (path == '/api/v1/listings/moderation/') {
       if (!loggedIn || !moderator) {
