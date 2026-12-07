@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../favorites/screens/favorites_page.dart';
 import '../listings/models/listing_filter.dart';
 import '../listings/screens/listing_catalog_page.dart';
 import '../listings/screens/my_listings_page.dart';
@@ -45,6 +46,15 @@ class _MainShellState extends State<MainShell> {
     setState(() => _tab = tab);
   }
 
+  void _openFavorites() {
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => FavoritesPage(listingService: _listings),
+      ),
+    );
+  }
+
   void _openModule(String title, String description) {
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     Navigator.of(context).push<void>(
@@ -71,10 +81,7 @@ class _MainShellState extends State<MainShell> {
             BerandaPage(
               service: _listings,
               onBrowse: _browse,
-              onOpenFavorites: () => _openModule(
-                'Favorit Tersimpan',
-                'Daftar listing yang kamu simpan akan tampil di sini.',
-              ),
+              onOpenFavorites: _openFavorites,
               onOpenCatalog: () => _select(_Tab.katalog),
               onOpenJournal: () => _select(_Tab.jurnal),
               onOpenSell: () => _select(_Tab.jual),
@@ -86,13 +93,25 @@ class _MainShellState extends State<MainShell> {
               title: 'Profil dan Akun',
               description:
                   'Informasi profil dan pengaturan akun akan tampil di sini.',
-              action: OutlinedButton.icon(
-                onPressed: () => _openModule(
-                  'Laporan dan Moderasi',
-                  'Pelaporan listing dan status laporan akan tersedia di sini.',
-                ),
-                icon: const Icon(Icons.flag_outlined),
-                label: const Text('Laporan'),
+              action: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _openFavorites,
+                    icon: const Icon(Icons.favorite_border_rounded),
+                    label: const Text('Favorit'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _openModule(
+                      'Laporan dan Moderasi',
+                      'Pelaporan listing dan status laporan akan tersedia di sini.',
+                    ),
+                    icon: const Icon(Icons.flag_outlined),
+                    label: const Text('Laporan'),
+                  ),
+                ],
               ),
             ),
           ],

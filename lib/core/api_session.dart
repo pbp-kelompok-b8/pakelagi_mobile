@@ -69,8 +69,11 @@ class ApiException implements Exception {
   bool get isNetworkError => statusCode == null;
 
   /// 403 dari permission `HasCompleteProfile` backend ("Lengkapi profil ...").
+  /// Jangan hanya mencari kata "profil": pesan default 403 ("... berprofil
+  /// lengkap ...") juga mengandungnya, sehingga sesi habis ikut terbaca
+  /// sebagai profil belum lengkap.
   bool get isProfileIncomplete =>
-      statusCode == 403 && message.toLowerCase().contains('profil');
+      statusCode == 403 && message.toLowerCase().contains('lengkapi profil');
 
   String? fieldError(String field) {
     final messages = fieldErrors[field];

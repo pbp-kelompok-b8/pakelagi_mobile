@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/api_session.dart';
+import '../favorites/widgets/favorite_button.dart';
 import '../listings/models/listing.dart';
 import '../listings/models/listing_filter.dart';
 import '../listings/screens/listing_detail_page.dart';
@@ -30,7 +31,8 @@ const _categories = [
 
 /// Beranda. Listing, jumlah kategori, dan harga banner diambil dari API DRF
 /// di PWS (`/api/v1/listings/` dan `/api/v1/categories/`). Tombol favorit
-/// dan kartu jurnal masih lokal sampai modul Favorit dan Jurnal terhubung.
+/// memakai `/api/v1/favorites/`; kartu jurnal masih lokal sampai modul Jurnal
+/// terhubung.
 class BerandaPage extends StatefulWidget {
   const BerandaPage({
     super.key,
@@ -58,9 +60,6 @@ class BerandaPage extends StatefulWidget {
 
 class _BerandaPageState extends State<BerandaPage> {
   String _category = 'Semua';
-
-  // Favorit masih lokal (belum tersambung ke modul Favorit), per id listing.
-  final Set<int> _favourites = {};
 
   List<Listing> _latest = const [];
   bool _latestLoading = true;
@@ -599,7 +598,6 @@ class _BerandaPageState extends State<BerandaPage> {
   }
 
   Widget _productCard(Listing listing) {
-    final saved = _favourites.contains(listing.id);
     final details = [
       listing.size,
       listing.condition,
@@ -642,31 +640,10 @@ class _BerandaPageState extends State<BerandaPage> {
                 Positioned(
                   right: 8,
                   top: 8,
-                  child: SizedBox.square(
-                    dimension: 34,
-                    child: IconButton(
-                      tooltip: saved ? 'Hapus favorit' : 'Simpan favorit',
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        padding: EdgeInsets.zero,
-                      ),
-                      onPressed: () => setState(() {
-                        saved
-                            ? _favourites.remove(listing.id)
-                            : _favourites.add(listing.id);
-                      }),
-                      icon: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 180),
-                        child: Icon(
-                          saved
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          key: ValueKey(saved),
-                          size: 18,
-                          color: saved ? _brand : _ink,
-                        ),
-                      ),
-                    ),
+                  child: FavoriteButton(
+                    session: widget.service.session,
+                    listingId: listing.id,
+                    initial: listing.isFavorited,
                   ),
                 ),
               ],

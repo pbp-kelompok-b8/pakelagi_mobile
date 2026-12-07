@@ -149,5 +149,17 @@ void main() {
       expect(progress, isNotEmpty);
       expect(progress.last, 1.0);
     });
+
+    test('403 sesi habis tidak dianggap profil belum lengkap', () {
+      ApiException from403(String detail) => ApiException.fromResponse(
+        http.Response(jsonEncode({'detail': detail}), 403),
+      );
+
+      final expired = from403('Authentication credentials were not provided.');
+      expect(expired.isProfileIncomplete, isFalse);
+
+      final incomplete = from403('Lengkapi profil untuk mengakses favorit.');
+      expect(incomplete.isProfileIncomplete, isTrue);
+    });
   });
 }
