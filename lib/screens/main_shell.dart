@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/api_session.dart';
 import '../favorites/screens/favorites_page.dart';
 import '../listings/models/listing_filter.dart';
 import '../listings/screens/listing_catalog_page.dart';
@@ -95,7 +94,7 @@ class _MainShellState extends State<MainShell> {
               children: [
                 Expanded(
                   child: AccountPage(
-                    session: ApiSession.instance,
+                    session: _listings.session,
                     onOpenJournal: () => _select(_Tab.jurnal),
                   ),
                 ),

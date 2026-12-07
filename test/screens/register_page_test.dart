@@ -94,6 +94,40 @@ void main() {
     },
   );
 
+  testWidgets(
+    'form Daftar dapat digunakan saat keyboard terbuka di layar kecil',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RegisterPage(
+            session: ApiSession(),
+            onRegistered: () {},
+            onLogin: () {},
+          ),
+        ),
+      );
+
+      final fields = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .toList();
+      expect(fields, hasLength(3));
+      expect(fields.first.autofillHints, contains(AutofillHints.newUsername));
+      expect(fields[1].autofillHints, contains(AutofillHints.newPassword));
+      expect(fields[2].autofillHints, contains(AutofillHints.newPassword));
+      expect(find.byTooltip('Tampilkan kata sandi'), findsOneWidget);
+      final submit = find.widgetWithText(FilledButton, 'Buat akun');
+      await tester.ensureVisible(submit);
+      expect(tester.getSize(submit).height, greaterThanOrEqualTo(52));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('Guest membuka Daftar dari Akun', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

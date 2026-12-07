@@ -156,12 +156,12 @@ Checklist ini memecah alur autentikasi menjadi pekerjaan implementasi dan verifi
 
 ### Navigasi dan pengujian
 
-- [ ] Tautan Masuk/Daftar dapat berpindah antar layar tanpa membuat sesi ganda atau kehilangan tujuan aksi aman.
-- [ ] Aksi login/register sukses dapat mengembalikan pengguna ke tujuan member yang memulai autentikasi bila konteksnya masih valid.
-- [ ] UI dapat digunakan pada layar kecil dan saat keyboard terbuka; label, focus, autofill, tombol tampil/sembunyikan password, dan error dapat diakses.
-- [ ] Tes service mencakup payload, response sukses, error field, `401`, `403` CSRF, offline/timeout, dan cookie sesi.
-- [ ] Widget test mencakup validasi, loading/tap ganda, login error generik, navigasi daftar-masuk, onboarding setelah daftar, dan logout.
-- [ ] `flutter analyze` dan `flutter test` lulus untuk implementasi autentikasi.
+- [x] Tautan Masuk/Daftar dapat berpindah antar layar tanpa membuat sesi ganda atau kehilangan tujuan aksi aman.
+- [x] Aksi login/register sukses dapat mengembalikan pengguna ke tujuan member yang memulai autentikasi bila konteksnya masih valid.
+- [x] UI dapat digunakan pada layar kecil dan saat keyboard terbuka; label, focus, autofill, tombol tampil/sembunyikan password, dan error dapat diakses.
+- [x] Tes service mencakup payload, response sukses, error field, `401`, `403` CSRF, offline/timeout, dan cookie sesi.
+- [x] Widget test mencakup validasi, loading/tap ganda, login error generik, navigasi daftar-masuk, onboarding setelah daftar, dan logout.
+- [x] `flutter analyze` dan `flutter test` lulus untuk implementasi autentikasi.
 
 ## 9. Di luar lingkup
 

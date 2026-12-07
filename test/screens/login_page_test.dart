@@ -45,7 +45,11 @@ void main() {
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(
-      tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.close_rounded)).onPressed,
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.close_rounded),
+          )
+          .onPressed,
       isNull,
     );
     expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
@@ -60,6 +64,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(complete, isFalse);
     expect(session.next, isNull);
+  });
+
+  testWidgets('form Masuk tetap terjangkau dengan keyboard dan aksesibel', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    final session = ApiSession();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginPage(session: session, onLoggedIn: () {}, onRegister: () {}),
+      ),
+    );
+
+    final fields = tester.widgetList<TextField>(find.byType(TextField));
+    expect(fields, hasLength(2));
+    expect(fields.first.autofillHints, contains(AutofillHints.username));
+    expect(fields.last.autofillHints, contains(AutofillHints.password));
+    expect(fields.first.textInputAction, TextInputAction.next);
+    expect(fields.last.textInputAction, TextInputAction.done);
+    expect(find.byTooltip('Tampilkan kata sandi'), findsOneWidget);
+    final visibilityButton = find.ancestor(
+      of: find.byIcon(Icons.visibility_outlined),
+      matching: find.byType(IconButton),
+    );
+    await tester.ensureVisible(visibilityButton);
+    await tester.tap(visibilityButton);
+    await tester.pump();
+    expect(find.byTooltip('Sembunyikan kata sandi'), findsOneWidget);
+
+    final submit = find.widgetWithText(FilledButton, 'Masuk');
+    await tester.ensureVisible(submit);
+    expect(tester.getSize(submit).height, greaterThanOrEqualTo(52));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('validasi lokal dan login gagal generik mengosongkan password', (

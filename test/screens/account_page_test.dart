@@ -56,6 +56,59 @@ void main() {
     },
   );
 
+  testWidgets('registrasi dari Akun menuju onboarding dengan sesi yang sama', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    final session = ApiSession(
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          return http.Response(
+            '',
+            200,
+            headers: {'set-cookie': 'csrftoken=awal'},
+          );
+        }
+        return http.Response(
+          '{"account":{"id":42,"username":"nina"},"profile_complete":false,"next":"/api/v1/profiles/"}',
+          201,
+          headers: {'set-cookie': 'sessionid=baru'},
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(session: session, onOpenJournal: () {}),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Daftar akun baru'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'nina');
+    await tester.enterText(find.byType(TextFormField).at(1), 'sandi');
+    await tester.enterText(find.byType(TextFormField).at(2), 'sandi');
+    final submit = find.widgetWithText(FilledButton, 'Buat akun');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lengkapi profil'), findsOneWidget);
+    expect(find.textContaining('Kamu sudah masuk.'), findsOneWidget);
+    expect(session.isLoggedIn, isTrue);
+    expect(session.profileComplete, isFalse);
+    expect(session.canManageListings, isFalse);
+    expect(
+      requests.where(
+        (request) => request.url.path == '/api/v1/accounts/register/',
+      ),
+      hasLength(1),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'sesi habis meminta masuk ulang, profile_incomplete tetap login',
     (tester) async {

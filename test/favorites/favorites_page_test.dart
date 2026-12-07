@@ -194,4 +194,29 @@ void main() {
     expect(find.byTooltip('Hapus dari favorit'), findsOneWidget);
     expect(find.text('Disimpan ke favorit.'), findsOneWidget);
   });
+
+  testWidgets('login pada modal tidak menghilangkan konteks aksi favorit', (
+    tester,
+  ) async {
+    final api = FakeFavoriteApi(available: 0, sold: 0);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FavoriteButton(session: api.session, listingId: 77),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Simpan ke favorit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'david');
+    await tester.enterText(find.byType(TextFormField).at(1), 'rahasia');
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
+
+    expect(api.session.isLoggedIn, isTrue);
+    expect(api.requestsTo('/api/v1/favorites/', 'POST'), hasLength(1));
+    expect(find.text('Disimpan ke favorit.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
