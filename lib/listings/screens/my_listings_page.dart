@@ -8,6 +8,7 @@ import '../widgets/listing_login_sheet.dart';
 import '../widgets/listing_style.dart';
 import 'listing_detail_page.dart';
 import 'listing_form_page.dart';
+import 'moderation_page.dart';
 
 /// Tab Jual: pasang listing baru dan kelola "Listing saya".
 /// Endpoint ini khusus member (login + profil lengkap), jadi tamu melihat
@@ -215,6 +216,12 @@ class _MineViewState extends State<_MineView> {
     super.initState();
     _scroll.addListener(_onScroll);
     _reload();
+    // Menu Moderasi hanya untuk moderator; cukup dicek sekali per sesi.
+    widget.service.refreshModeratorStatus();
+  }
+
+  void _open(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
   @override
@@ -354,12 +361,49 @@ class _MineViewState extends State<_MineView> {
               ),
             ),
           ),
+          SliverToBoxAdapter(child: _shortcuts()),
           SliverToBoxAdapter(child: _tabs()),
           ..._results(),
         ],
       ),
     );
   }
+
+  /// Pintasan ke fitur lain modul listing. Moderasi hanya untuk moderator.
+  Widget _shortcuts() => ListenableBuilder(
+    listenable: widget.service.session,
+    builder: (context, _) {
+      final items = <(IconData, String, VoidCallback)>[
+        if (widget.service.session.isModerator)
+          (
+            Icons.shield_outlined,
+            'Moderasi',
+            () => _open(ModerationPage(service: widget.service)),
+          ),
+      ];
+      if (items.isEmpty) return const SizedBox.shrink();
+      return SizedBox(
+        height: 48,
+        child: ListView.separated(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+          scrollDirection: Axis.horizontal,
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, index) {
+            final (icon, label, onTap) = items[index];
+            return ActionChip(
+              avatar: Icon(icon, size: 18, color: ListingColors.ink),
+              label: Text(label),
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: ListingColors.border),
+              shape: const StadiumBorder(),
+              onPressed: onTap,
+            );
+          },
+        ),
+      );
+    },
+  );
 
   Widget _tabs() => SizedBox(
     height: 52,
