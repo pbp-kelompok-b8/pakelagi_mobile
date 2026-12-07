@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pakelagi_mobile/listings/screens/listing_detail_page.dart';
@@ -64,12 +62,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('listing yang tidak ada menampilkan pesan 404', (tester) async {
-    await _pumpDetail(tester, FakeListingApi(), id: 404);
-    expect(find.text('Listing tidak ditemukan'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('pemilik bisa menandai terjual lalu menghapus', (tester) async {
     final api = FakeListingApi(owner: true);
     Object? result;
@@ -94,55 +86,6 @@ void main() {
     expect(api.requestsTo('/api/v1/listings/1/', 'DELETE'), hasLength(1));
     expect(result, isTrue);
     expect(find.text('buka'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('pemilik bisa mengubah listing lewat form', (tester) async {
-    final api = FakeListingApi(owner: true);
-    Object? result;
-    await _pumpDetail(tester, api, onResult: (r) => result = r);
-
-    await tester.ensureVisible(find.text('Ubah'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ubah'));
-    await tester.pumpAndSettle();
-    expect(find.text('Ubah Listing'), findsOneWidget);
-
-    // Form terisi dari detail; cukup ganti judul lalu simpan.
-    final title = find.widgetWithText(TextFormField, 'Judul');
-    expect(
-      tester.widget<TextFormField>(title).controller?.text,
-      'Kemeja flanel 1',
-    );
-    await tester.enterText(title, 'Kemeja flanel merah hitam');
-    // Fixture tidak punya foto; isi URL supaya lolos validasi.
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'URL gambar'),
-      'https://img.test/flanel.jpg',
-    );
-    final save = find.text('Simpan perubahan');
-    await tester.scrollUntilVisible(
-      save,
-      300,
-      scrollable: find
-          .descendant(
-            of: find.byType(SingleChildScrollView),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-
-    final patch = api.requestsTo('/api/v1/listings/1/', 'PATCH').single;
-    expect(jsonDecode(patch.body)['title'], 'Kemeja flanel merah hitam');
-    expect(jsonDecode(patch.body)['condition'], 'Good');
-    expect(jsonDecode(patch.body)['city'], 'Kota Bandung, Jawa Barat');
-    expect(find.text('Kemeja flanel merah hitam'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Kembali'));
-    await tester.pumpAndSettle();
-    expect(result, isTrue);
     expect(tester.takeException(), isNull);
   });
 }

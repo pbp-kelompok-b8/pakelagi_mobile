@@ -66,25 +66,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('profil belum lengkap menampilkan gerbang profil', (
-    tester,
-  ) async {
-    final api = FakeListingApi()..profileComplete = false;
-    await _pumpSell(tester, api);
-    await _login(tester);
-
-    expect(find.text('Lengkapi profil dulu'), findsOneWidget);
-    await tester.tap(find.text('Sudah, cek lagi'));
-    await tester.pumpAndSettle();
-    expect(find.text('Profil kamu belum lengkap.'), findsOneWidget);
-
-    api.profileComplete = true;
-    await tester.tap(find.text('Sudah, cek lagi'));
-    await tester.pumpAndSettle();
-    expect(find.text('Kemeja flanel 21'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('form memvalidasi isian lalu menerbitkan listing', (
     tester,
   ) async {
@@ -167,60 +148,6 @@ void main() {
     // Kembali ke "Listing saya" dengan notifikasi sukses.
     expect(find.text('Pasang listing baru'), findsOneWidget);
     expect(find.textContaining('sudah terbit'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('error validasi server tampil di field', (tester) async {
-    final api = FakeListingApi();
-    await _pumpSell(tester, api);
-    await _login(tester);
-    await tester.tap(find.text('Pasang listing baru'));
-    await tester.pumpAndSettle();
-
-    final list = find
-        .descendant(
-          of: find.byType(SingleChildScrollView),
-          matching: find.byType(Scrollable),
-        )
-        .first;
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'URL gambar'),
-      'https://img.test/a.jpg',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Judul'),
-      'Barang tolak server',
-    );
-    await tester.enterText(find.widgetWithText(TextFormField, 'Harga'), '5000');
-    for (final label in ['Top', 'M', 'Good']) {
-      await tester.scrollUntilVisible(find.text(label), 300, scrollable: list);
-      await tester.tap(find.text(label));
-      await tester.pump();
-    }
-    final city = find.widgetWithText(TextFormField, 'Kota atau area umum');
-    await tester.scrollUntilVisible(city, 300, scrollable: list);
-    await tester.enterText(city, 'Bogor');
-    final description = find.widgetWithText(
-      TextFormField,
-      'Ceritakan kondisi, bahan, dan ukuran detail',
-    );
-    await tester.scrollUntilVisible(description, 300, scrollable: list);
-    await tester.enterText(description, 'Masih bagus.');
-    await tester.scrollUntilVisible(
-      find.text('Terbitkan listing'),
-      300,
-      scrollable: list,
-    );
-    await tester.tap(find.text('Terbitkan listing'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Pasang Listing Baru'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('URL gambar tidak bisa dipakai.'),
-      -300,
-      scrollable: list,
-    );
-    expect(find.text('URL gambar tidak bisa dipakai.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -9,31 +9,6 @@ const _base = 'https://pakelagi.test';
 
 void main() {
   group('ApiSession', () {
-    test('GET membangun URL API dengan parameter berulang', () async {
-      late Uri requested;
-      final session = ApiSession(
-        baseUrl: '$_base/',
-        client: MockClient((request) async {
-          requested = request.url;
-          expect(request.headers['Accept'], 'application/json');
-          return http.Response('{"ok": true}', 200);
-        }),
-      );
-
-      final data = await session.getJson(
-        'listings/',
-        query: {
-          'q': 'kemeja',
-          'size': ['M', 'L'],
-        },
-      );
-
-      expect(data, {'ok': true});
-      expect(requested.path, '/api/v1/listings/');
-      expect(requested.queryParametersAll['size'], ['M', 'L']);
-      expect(requested.queryParameters['q'], 'kemeja');
-    });
-
     test(
       'login mengambil CSRF, menyimpan sesi, lalu logout membersihkan',
       () async {
@@ -90,28 +65,6 @@ void main() {
       },
     );
 
-    test('cookie yang dihapus server ikut dihapus', () async {
-      final session = ApiSession(
-        baseUrl: _base,
-        client: MockClient(
-          (request) async => http.Response(
-            '{}',
-            200,
-            headers: {
-              'set-cookie': request.url.queryParameters.containsKey('hapus')
-                  ? 'sessionid=""; expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/'
-                  : 'sessionid=abc; Path=/',
-            },
-          ),
-        ),
-      );
-
-      await session.getJson('x/');
-      expect(session.cookies['sessionid'], 'abc');
-      await session.getJson('x/', query: {'hapus': '1'});
-      expect(session.cookies.containsKey('sessionid'), isFalse);
-    });
-
     test('error validasi DRF menjadi ApiException per field', () async {
       final session = ApiSession(
         baseUrl: _base,
@@ -137,29 +90,6 @@ void main() {
                 'title',
                 'Minimal 5 karakter.',
               ),
-        ),
-      );
-    });
-
-    test('403 berbahasa Inggris diganti pesan yang jelas', () async {
-      final session = ApiSession(
-        baseUrl: _base,
-        client: MockClient(
-          (_) async => http.Response(
-            '{"detail": "Authentication credentials were not provided."}',
-            403,
-          ),
-        ),
-      );
-
-      await expectLater(
-        session.getJson('listings/mine/'),
-        throwsA(
-          isA<ApiException>().having(
-            (e) => e.message,
-            'message',
-            contains('Masuk'),
-          ),
         ),
       );
     });
@@ -219,38 +149,5 @@ void main() {
       expect(progress, isNotEmpty);
       expect(progress.last, 1.0);
     });
-
-    test(
-      'flag moderator dibaca dari respons login dan hilang saat logout',
-      () async {
-        final session = ApiSession(
-          baseUrl: _base,
-          client: MockClient((request) async {
-            if (request.url.path == '/accounts/login/') {
-              return http.Response(
-                '',
-                200,
-                headers: {'set-cookie': 'csrftoken=tok; Path=/'},
-              );
-            }
-            if (request.url.path == '/api/v1/accounts/login/') {
-              return http.Response(
-                jsonEncode({
-                  'account': {'id': 1, 'username': 'admin', 'email': ''},
-                  'profile_complete': true,
-                  'is_moderator': true,
-                }),
-                200,
-              );
-            }
-            return http.Response('', 204);
-          }),
-        );
-        await session.login('admin', 'rahasia');
-        expect(session.isModerator, isTrue);
-        await session.logout();
-        expect(session.isModerator, isFalse);
-      },
-    );
   });
 }

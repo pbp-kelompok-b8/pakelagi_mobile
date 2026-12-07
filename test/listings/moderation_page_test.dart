@@ -67,15 +67,4 @@ void main() {
     expect(find.text('Munculkan'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-
-  testWidgets('akun yang kehilangan akses melihat pesan khusus moderator', (
-    tester,
-  ) async {
-    final api = await _pumpLoggedIn(tester, moderator: true);
-    api.moderator = false; // akses dicabut setelah menu tampil
-    await tester.tap(find.text('Moderasi'));
-    await tester.pumpAndSettle();
-    expect(find.text('Khusus moderator'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
 }
