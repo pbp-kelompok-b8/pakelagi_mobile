@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pakelagi_mobile/main.dart';
 
+import 'listings/fake_listing_api.dart';
+
 void main() {
   testWidgets('Beranda renders and local interactions work', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp(listingService: FakeListingApi().service));
     await tester.pumpAndSettle();
 
     expect(find.text('Baru masuk'), findsOneWidget);
@@ -21,12 +23,14 @@ void main() {
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Simpan favorit').first);
+    // Favorit tersimpan di server, jadi guest diminta masuk dulu.
+    await tester.tap(find.byTooltip('Simpan ke favorit').first);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Hapus favorit'), findsOneWidget);
-    await tester.tap(find.byTooltip('Hapus favorit').first);
+    expect(find.text('Masuk ke Pakelagi'), findsOneWidget);
+    await tester.tapAt(const Offset(195, 20)); // tutup sheet
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Hapus favorit'), findsNothing);
+    expect(find.text('Masuk ke Pakelagi'), findsNothing);
+    expect(find.byTooltip('Hapus dari favorit'), findsNothing);
 
     await tester.scrollUntilVisible(
       find.byTooltip('Filter'),
@@ -46,7 +50,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp(listingService: FakeListingApi().service));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Katalog'));
@@ -76,11 +80,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Favorit'));
     await tester.pumpAndSettle();
-    expect(find.text('Favorit Tersimpan'), findsOneWidget);
+    expect(find.text('Favorit saya'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byTooltip('Favorit'), findsOneWidget);
-    expect(find.text('Favorit Tersimpan'), findsNothing);
+    expect(find.text('Favorit saya'), findsNothing);
 
     final lihatKatalog = find.descendant(
       of: find.widgetWithText(Row, 'Baru masuk'),
@@ -106,7 +110,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp(listingService: FakeListingApi().service));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(

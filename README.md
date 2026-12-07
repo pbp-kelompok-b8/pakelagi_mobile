@@ -2,7 +2,7 @@
 
 Aplikasi mobile Flutter untuk Pakelagi, platform yang membantu masyarakat Indonesia menemukan dan memasang listing pakaian *preloved*. Aplikasi web Pakelagi menjadi layanan backend dan pengelolaan data bersama.
 
-> **Status Checkpoint 1:** semua modul sudah bisa dibuka dari aplikasi. Beranda dan Jurnal memakai data contoh lokal; halaman modul lain masih kerangka navigasi. API DRF sudah tersedia di PWS, tetapi Flutter belum terhubung ke API.
+> **Status:** semua modul sudah bisa dibuka dari aplikasi. Modul **Clothing Listings** (tab Katalog dan Jual, serta listing di Beranda) dan **Saved Favorites** (halaman Favorit dan tombol hati) sudah terhubung ke API DRF di PWS. Jurnal masih memakai data contoh lokal; halaman modul lain masih kerangka navigasi.
 
 ---
 
@@ -43,7 +43,13 @@ Pembagian berikut adalah ruang lingkup web/mobile dan penanggung jawab setiap mo
 
 Listing pakaian dengan katalog, pencarian judul/brand, filter kategori/ukuran/kondisi/harga/kota/tag keberlanjutan, detail, pagination, dan pengelolaan listing oleh pemilik. Status listing meliputi `Available`, `Sold`, dan `Hidden`. Form web juga menggunakan pencarian lokasi Nominatim.
 
-**Navigasi Flutter:** tab **Katalog** dan **Jual**. Kartu dan filter Beranda masih memakai data contoh lokal.
+**Navigasi Flutter:** tab **Katalog** dan **Jual**, sudah terhubung ke `GET/POST/PATCH/DELETE /api/v1/listings/`.
+
+- **Katalog:** listing `Available` dengan pencarian judul/brand, chip kategori, filter (ukuran, kondisi, rentang harga, kota, tag keberlanjutan, urutan), infinite scroll, dan tarik untuk refresh. Kartu membuka halaman detail.
+- **Detail:** foto, harga, atribut, tag keberlanjutan, deskripsi, dan ringkasan penjual. Pemilik bisa mengubah, menandai terjual/dijual lagi, dan menghapus listing.
+- **Jual:** tamu diminta masuk; member berprofil lengkap melihat "Listing saya" per status dan bisa memasang listing baru. Form mengikuti `ListingForm` web, termasuk saran kota dari Nominatim.
+
+- **Beranda:** "Baru masuk" berisi 4 listing terbaru dari API dan ikut tersaring chip kategori; banner Outerwear menampilkan harga termurah dari API; kartu "Jelajahi kategori" memakai jumlah dari `GET /api/v1/categories/`; bagian "Pilihan di Bandung" memakai filter kota. Kotak cari, "Lihat koleksi", kartu kategori, dan "Lihat semua" membuka tab Katalog dengan filter yang sesuai.
 
 ### 2. User Profiles — Victoriano Iman Santosa (`2506544353`)
 
@@ -55,7 +61,11 @@ Profil member terhubung satu-ke-satu dengan akun Django. Cakupannya onboarding, 
 
 Member dapat menyimpan listing yang memenuhi syarat, melihat daftar privat, mengubah catatan, dan menghapus favorit. Kombinasi member dan listing harus unik.
 
-**Navigasi Flutter:** ikon hati **Favorit** di header Beranda. Tombol simpan pada kartu Beranda hanya mengubah state lokal sementara; belum mengisi halaman Favorit atau tersinkron ke server.
+**Navigasi Flutter:** ikon hati **Favorit** di header Beranda atau tombol **Favorit** di tab Akun. Sudah terhubung ke `GET/POST/PATCH/DELETE /api/v1/favorites/`.
+
+- **Favorit saya:** daftar privat dari API (semua halaman dimuat), tab Semua/Tersedia/Terjual dengan jumlah, kartu berisi foto, harga, status, judul, ukuran · kondisi · kota, dan catatan. Menu ⋯ untuk ubah catatan, lihat listing, dan hapus (dengan konfirmasi). Tarik untuk refresh; ada keadaan kosong, error, dan ajakan masuk untuk tamu.
+- **Catatan pribadi:** bottom sheet dengan penghitung 0–1.000 karakter, simpan (`PATCH`), dan hapus dari favorit (`DELETE`).
+- **Tombol hati:** di kartu Beranda, kartu Katalog, dan detail listing. Tamu diminta masuk dulu, lalu aksi dilanjutkan. Status hati sama di semua layar karena memakai satu `FavoritesStore`. Detail hanya menampilkan hati untuk listing orang lain yang masih `Available` (atau yang sudah difavoritkan, supaya bisa dihapus).
 
 ### 4. Sustainable Guides — Muhammad Raihan Al Qadri Kusumaputra (`2506602334`)
 
@@ -94,7 +104,7 @@ Target arsitektur integrasi adalah aplikasi Flutter menggunakan HTTP/JSON untuk 
 3. Backend membaca atau mengubah database Pakelagi, lalu mengembalikan response JSON dengan status HTTP.
 4. Aplikasi Flutter mengubah response menjadi model/data UI. Perubahan melalui web dan mobile akan menggunakan backend/database yang sama sehingga data dapat dibagikan.
 
-**Kondisi saat ini:** Flutter belum mengirim request ke backend. API bisa dicoba langsung di PWS; endpoint privat memerlukan sesi login yang sesuai.
+**Kondisi saat ini:** modul listing sudah mengirim request ke backend lewat `ApiSession` (`lib/core/api_session.dart`). Kelas ini menyimpan cookie `sessionid`/`csrftoken`, mengambil token CSRF dari `/accounts/login/`, dan mengirim header `X-CSRFToken` serta `Referer` untuk request yang mengubah data. Modul lain bisa memakai `ApiSession.instance` yang sama. Untuk sementara, login dilakukan dari tab Jual sampai halaman Akun terhubung ke backend.
 
 ### Endpoint DRF di PWS
 
@@ -143,7 +153,13 @@ flutter pub get
 flutter run
 ```
 
-Aplikasi bisa dijalankan tanpa backend. Gunakan bottom navigation untuk berpindah antara Beranda, Katalog, Jual, Jurnal, dan Akun. Buka Favorit lewat ikon hati di Beranda dan Laporan lewat Akun.
+Secara default aplikasi memakai backend PWS. Untuk server Django lokal dari emulator Android:
+
+```bash
+flutter run --dart-define=PAKELAGI_API_URL=http://10.0.2.2:8000
+```
+
+Tanpa koneksi, Beranda, Katalog, dan Jual menampilkan pesan error dengan tombol coba lagi, dan halaman lain tetap bisa dipakai. Gunakan bottom navigation untuk berpindah antara Beranda, Katalog, Jual, Jurnal, dan Akun. Buka Favorit lewat ikon hati di Beranda dan Laporan lewat Akun.
 
 ### Membuat APK Android (opsional)
 
@@ -159,7 +175,10 @@ APK hasil build secara default berada di `build/app/outputs/flutter-apk/app-rele
 
 - Entry point aplikasi: `lib/main.dart`.
 - Navigasi utama dan kerangka halaman: `lib/screens/main_shell.dart`.
-- Beranda (`lib/screens/beranda_page.dart`) dan Jurnal (`lib/sustainable_guides/screens/jurnal_page.dart`) menampilkan data contoh lokal. Sebagian aksi di dalam halaman masih berupa pratinjau.
+- Klien API bersama: `lib/core/api_config.dart` (alamat backend) dan `lib/core/api_session.dart` (sesi, CSRF, error).
+- Modul listing: `lib/listings/` (`models/`, `services/listing_service.dart`, `screens/`, `widgets/`). Test ada di `test/listings/` dan memakai backend palsu, jadi tidak butuh internet.
+- Modul favorit: `lib/favorites/` (`models/favorite.dart`, `services/favorite_service.dart`, `favorites_store.dart`, `screens/favorites_page.dart`, `widgets/`). Test ada di `test/favorites/` dan memakai backend palsu.
+- Beranda (`lib/screens/beranda_page.dart`) mengambil listing dari API lewat `ListingService` dan memakai tombol hati modul favorit; notifikasi dan kartu jurnal di dalamnya masih lokal. Jurnal (`lib/sustainable_guides/screens/jurnal_page.dart`) masih menampilkan data contoh lokal.
 - Asset gambar dan font aplikasi berada di direktori `assets/`.
 
 ---

@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../favorites/screens/favorites_page.dart';
+import '../listings/models/listing_filter.dart';
+import '../listings/screens/listing_catalog_page.dart';
+import '../listings/screens/my_listings_page.dart';
+import '../listings/services/listing_service.dart';
 import '../sustainable_guides/screens/jurnal_page.dart';
 import 'beranda_page.dart';
 
 enum _Tab { beranda, katalog, jual, jurnal, akun }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  const MainShell({super.key, this.listingService});
+
+  /// Bisa diganti di test supaya tidak memanggil server sungguhan.
+  final ListingService? listingService;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -14,12 +22,37 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   _Tab _tab = _Tab.beranda;
+  late final ListingService _listings =
+      widget.listingService ?? ListingService();
+
+  /// Filter yang diminta Beranda untuk tab Katalog.
+  final _catalogRequest = ValueNotifier<ListingFilter?>(null);
+
+  @override
+  void dispose() {
+    _catalogRequest.dispose();
+    super.dispose();
+  }
+
+  void _browse(ListingFilter filter) {
+    _catalogRequest.value = filter;
+    _select(_Tab.katalog);
+  }
 
   void _select(_Tab tab) {
     if (tab == _tab) return;
     FocusManager.instance.primaryFocus?.unfocus();
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     setState(() => _tab = tab);
+  }
+
+  void _openFavorites() {
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => FavoritesPage(listingService: _listings),
+      ),
+    );
   }
 
   void _openModule(String title, String description) {
@@ -46,34 +79,39 @@ class _MainShellState extends State<MainShell> {
           index: _tab.index,
           children: [
             BerandaPage(
-              onOpenFavorites: () => _openModule(
-                'Favorit Tersimpan',
-                'Daftar listing yang kamu simpan akan tampil di sini.',
-              ),
+              service: _listings,
+              onBrowse: _browse,
+              onOpenFavorites: _openFavorites,
               onOpenCatalog: () => _select(_Tab.katalog),
               onOpenJournal: () => _select(_Tab.jurnal),
               onOpenSell: () => _select(_Tab.jual),
             ),
-            const _ModulePreview(
-              title: 'Katalog Pakaian',
-              description: 'Daftar pakaian preloved akan tampil di sini.',
-            ),
-            const _ModulePreview(
-              title: 'Pasang Listing',
-              description: 'Form untuk memasang listing akan tersedia di sini.',
-            ),
+            ListingCatalogPage(service: _listings, request: _catalogRequest),
+            MyListingsPage(service: _listings),
             const JurnalPage(),
             _ModulePreview(
               title: 'Profil dan Akun',
               description:
                   'Informasi profil dan pengaturan akun akan tampil di sini.',
-              action: OutlinedButton.icon(
-                onPressed: () => _openModule(
-                  'Laporan dan Moderasi',
-                  'Pelaporan listing dan status laporan akan tersedia di sini.',
-                ),
-                icon: const Icon(Icons.flag_outlined),
-                label: const Text('Laporan'),
+              action: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _openFavorites,
+                    icon: const Icon(Icons.favorite_border_rounded),
+                    label: const Text('Favorit'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _openModule(
+                      'Laporan dan Moderasi',
+                      'Pelaporan listing dan status laporan akan tersedia di sini.',
+                    ),
+                    icon: const Icon(Icons.flag_outlined),
+                    label: const Text('Laporan'),
+                  ),
+                ],
               ),
             ),
           ],
