@@ -128,12 +128,12 @@ Checklist ini memecah alur autentikasi menjadi pekerjaan implementasi dan verifi
 
 ### Integrasi API dan state sesi
 
-- [ ] `ApiSession` memakai cookie `sessionid` dan `csrftoken` untuk autentikasi sesi Django; tidak menambah token/JWT.
-- [ ] `ApiSession` menyediakan operasi registrasi dan mem-parsing `account`, `profile_complete`, `next`, serta field opsional yang disetujui.
-- [ ] Registrasi dan login membaca `profile_complete` dari respons server; state lokal tidak menganggap akun otomatis sebagai Member.
-- [ ] Request tulis memperoleh/mengirim CSRF dan `Referer` sesuai integrasi backend yang sudah ada.
-- [ ] Cookie, akun, status profil, flag moderator, dan ringkasan profil dibersihkan saat logout atau sesi berakhir.
-- [ ] Password, cookie sesi, dan token CSRF tidak disimpan persisten, dicatat, atau dikirim ke analytics.
+- [x] `ApiSession` memakai cookie `sessionid` dan `csrftoken` untuk autentikasi sesi Django; tidak menambah token/JWT.
+- [x] `ApiSession` menyediakan operasi registrasi dan mem-parsing `account`, `profile_complete`, `next`, serta field opsional yang disetujui.
+- [x] Registrasi dan login membaca `profile_complete` dari respons server; state lokal tidak menganggap akun otomatis sebagai Member.
+- [x] Request tulis memperoleh/mengirim CSRF dan `Referer` sesuai integrasi backend yang sudah ada.
+- [x] Cookie, akun, status profil, flag moderator, dan ringkasan profil dibersihkan saat logout atau sesi berakhir.
+- [x] Password, cookie sesi, dan token CSRF tidak disimpan persisten, dicatat, atau dikirim ke analytics.
 
 ### Layar Daftar dan validasi
 
