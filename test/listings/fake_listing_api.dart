@@ -19,6 +19,19 @@ class FakeListingApi {
   String status = 'Available';
   final List<http.Request> requests = [];
 
+  /// Akun login dianggap moderator (superuser) oleh endpoint moderasi.
+  bool moderator = false;
+
+  /// Status listing yang terlihat di halaman moderasi (id -> status).
+  final Map<int, String> moderationStatuses = {
+    31: 'Available',
+    32: 'Sold',
+    33: 'Hidden',
+  };
+
+  /// Upload foto berikutnya ditolak server (400).
+  bool failUpload = false;
+
   late final ApiSession session = ApiSession(
     baseUrl: 'https://pakelagi.test',
     client: MockClient(_handle),
@@ -151,6 +164,70 @@ class FakeListingApi {
       }
       owner = true;
       return _json({...detail(50), 'title': body['title']}, 201);
+    }
+    if (path == '/api/v1/listings/moderation/') {
+      if (!loggedIn || !moderator) {
+        return _json({
+          'detail': 'Hanya moderator yang bisa memoderasi listing.',
+        }, 403);
+      }
+      final filter = request.url.queryParameters['status'] ?? '';
+      final q = (request.url.queryParameters['q'] ?? '').toLowerCase();
+      final rows = [
+        for (final entry in moderationStatuses.entries)
+          if ((filter.isEmpty || entry.value == filter) &&
+              (q.isEmpty || 'kemeja flanel ${entry.key}'.contains(q)))
+            {
+              ...card(entry.key, status: entry.value),
+              'seller': {'id': 1, 'display_name': 'Nina Arum'},
+            },
+      ];
+      int count(String value) =>
+          moderationStatuses.values.where((s) => s == value).length;
+      return _json({
+        'count': rows.length,
+        'next': null,
+        'previous': null,
+        'results': rows,
+        'status': filter,
+        'counts': {
+          'all': moderationStatuses.length,
+          'Available': count('Available'),
+          'Sold': count('Sold'),
+          'Hidden': count('Hidden'),
+        },
+      });
+    }
+    final moderateMatch = RegExp(r'^/api/v1/listings/(\d+)/moderate/$')
+        .firstMatch(path);
+    if (moderateMatch != null) {
+      if (!moderator) return _json({'detail': 'Hanya moderator.'}, 403);
+      final id = int.parse(moderateMatch.group(1)!);
+      final action = (jsonDecode(request.body) as Map)['action'];
+      final current = moderationStatuses[id] ?? 'Available';
+      if (action == 'unhide' && current != 'Hidden') {
+        return _json({
+          'detail':
+              'Hanya listing yang disembunyikan yang bisa dimunculkan kembali.',
+        }, 409);
+      }
+      moderationStatuses[id] = action == 'hide' ? 'Hidden' : 'Available';
+      return _json({...detail(id), 'status': moderationStatuses[id]});
+    }
+    if (path == '/api/v1/listings/photos/' && method == 'POST') {
+      if (!loggedIn) return _json({'detail': 'Masuk dulu.'}, 403);
+      if (failUpload) {
+        return _json({
+          'image': ['File bukan gambar yang valid.'],
+        }, 400);
+      }
+      return _json({
+        'id': 'foto-1',
+        'url': 'https://pakelagi.test/api/v1/listings/photos/foto-1/',
+        'width': 800,
+        'height': 600,
+        'size': 1234,
+      }, 201);
     }
     final statusMatch = RegExp(r'^/api/v1/listings/(\d+)/status/$')
         .firstMatch(path);
