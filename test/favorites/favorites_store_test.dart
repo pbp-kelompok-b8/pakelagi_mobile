@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pakelagi_mobile/core/api_session.dart';
 import 'package:pakelagi_mobile/favorites/favorites_store.dart';
@@ -5,6 +10,47 @@ import 'package:pakelagi_mobile/favorites/favorites_store.dart';
 import 'fake_favorite_api.dart';
 
 void main() {
+  test(
+    'catatan tertunda tidak memulihkan favorit privat setelah sesi dibersihkan',
+    () async {
+      final pending = Completer<http.Response>();
+      final favorite = {
+        'id': 1,
+        'listing': FakeFavoriteApi.listing(100),
+        'note': 'privat',
+        'created_at': '2026-12-01T10:00:00Z',
+        'updated_at': '2026-12-01T10:00:00Z',
+      };
+      final session = ApiSession(
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/token/')) {
+            return http.Response(
+              '{"token":"t","account":{"id":1,"username":"nina"},"profile_complete":true}',
+              200,
+            );
+          }
+          if (r.method == 'PATCH') return pending.future;
+          return http.Response(
+            jsonEncode({
+              'count': 1,
+              'results': [favorite],
+            }),
+            200,
+          );
+        }),
+      );
+      await session.login('nina', 'secret');
+      final store = FavoritesStore.of(session);
+      await store.refresh();
+      final update = store.updateNote(store.items.single, 'baru');
+      session.markSessionExpired(expired: false);
+      pending.complete(http.Response(jsonEncode(favorite), 200));
+      await update;
+      expect(store.items, isEmpty);
+      expect(store.loaded, isFalse);
+    },
+  );
+
   test('satu store per sesi', () {
     final api = FakeFavoriteApi();
     expect(FavoritesStore.of(api.session), same(api.store));

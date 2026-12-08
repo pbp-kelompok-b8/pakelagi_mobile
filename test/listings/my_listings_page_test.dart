@@ -22,14 +22,9 @@ Future<void> _pumpSell(WidgetTester tester, FakeListingApi api) async {
 Future<void> _login(WidgetTester tester) async {
   await tester.tap(find.text('Masuk'));
   await tester.pumpAndSettle();
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Username'),
-    'nugraha',
-  );
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Kata sandi'),
-    'rahasia',
-  );
+  await tester.enterText(find.byType(TextFormField).first, 'nugraha');
+  await tester.enterText(find.byType(TextFormField).last, 'rahasia');
+  await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
   await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
   await tester.pumpAndSettle();
 }
@@ -136,7 +131,7 @@ void main() {
 
     final post = api.requestsTo('/api/v1/listings/', 'POST').single;
     final body = jsonDecode(post.body) as Map<String, dynamic>;
-    expect(post.headers['X-CSRFToken'], 'tok');
+    expect(post.headers['Authorization'], 'Token test-token');
     expect(body['title'], 'Kemeja linen putih');
     expect(body['category'], 'Outerwear');
     expect(body['size'], 'XL');

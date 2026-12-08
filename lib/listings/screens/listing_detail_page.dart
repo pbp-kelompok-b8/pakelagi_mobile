@@ -135,8 +135,8 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => CartPage(service: _orders)));
-    if (mounted)
-      _load(); // status listing/keranjang bisa berubah setelah checkout
+    // Status listing/keranjang bisa berubah setelah checkout.
+    if (mounted) _load();
   }
 
   void _toast(String message) {

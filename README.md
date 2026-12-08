@@ -113,7 +113,7 @@ Target arsitektur integrasi adalah aplikasi Flutter menggunakan HTTP/JSON untuk 
 3. Backend membaca atau mengubah database Pakelagi, lalu mengembalikan response JSON dengan status HTTP.
 4. Aplikasi Flutter mengubah response menjadi model/data UI. Perubahan melalui web dan mobile akan menggunakan backend/database yang sama sehingga data dapat dibagikan.
 
-**Kondisi saat ini:** modul listing sudah mengirim request ke backend lewat `ApiSession` (`lib/core/api_session.dart`). Kelas ini menyimpan cookie `sessionid`/`csrftoken`, mengambil token CSRF dari `/accounts/login/`, dan mengirim header `X-CSRFToken` serta `Referer` untuk request yang mengubah data. Modul lain bisa memakai `ApiSession.instance` yang sama. Untuk sementara, login dilakukan dari tab Jual sampai halaman Akun terhubung ke backend.
+**Kondisi saat ini:** semua modul mengirim request lewat `ApiSession` (`lib/core/api_session.dart`). Setelah login (`POST auth/token/`) atau daftar (`POST auth/register/`), aplikasi menyimpan token **hanya di memori** dan mengirim header `Authorization: Token <token>` di setiap request, tanpa cookie dan tanpa CSRF. Token tidak pernah ikut redirect atau dikirim ke host lain. Logout (`POST auth/logout/`) mencabut token di server.
 
 ### Endpoint DRF di PWS
 
@@ -121,7 +121,7 @@ Semua path pada tabel relatif terhadap `/api/v1/` (misalnya `GET /api/v1/categor
 
 | Area | Metode dan path |
 |---|---|
-| Akun | `POST accounts/register/`; `POST accounts/login/`; `POST accounts/logout/`; `POST accounts/delete/` |
+| Akun | `POST auth/register/`; `POST auth/token/` (login); `POST auth/logout/`; `POST accounts/delete/` |
 | Profil | `POST profiles/`; `GET`, `PATCH profiles/me/`; `GET profiles/<user_id>/` |
 | Kategori | `GET categories/` |
 | Listing | `GET`, `POST listings/`; `GET`, `PATCH`, `DELETE listings/<id>/`; `POST listings/<id>/status/`; `GET listings/mine/`; `GET listings/locations/` |
@@ -136,7 +136,7 @@ Semua path pada tabel relatif terhadap `/api/v1/` (misalnya `GET /api/v1/categor
 
 Untuk mencoba endpoint publik: `curl -H 'Accept: application/json' https://david-liman-pakelagi.pws.cs.ui.ac.id/api/v1/categories/`. Jika menjalankan Django lokal, ganti host dengan `http://127.0.0.1:8000`.
 
-Endpoint privat menggunakan **Django session authentication**. Klien perlu menyimpan cookie sesi serta mengirim token CSRF untuk request yang mengubah data. Lihat [README backend](https://github.com/pbp-kelompok-b8/pakelagi/blob/main/README.md#9-api-pakelagi-django-rest-framework) untuk setup, payload, dan alur login/CSRF.
+Endpoint privat untuk aplikasi mobile memakai **token** (`Authorization: Token <token>`); situs web tetap memakai sesi Django + CSRF.
 
 ---
 
@@ -189,7 +189,7 @@ APK hasil build secara default berada di `build/app/outputs/flutter-apk/app-rele
 
 - Entry point aplikasi: `lib/main.dart`.
 - Navigasi utama dan kerangka halaman: `lib/screens/main_shell.dart`.
-- Klien API bersama: `lib/core/api_config.dart` (alamat backend) dan `lib/core/api_session.dart` (sesi, CSRF, error).
+- Klien API bersama: `lib/core/api_config.dart` (alamat backend) dan `lib/core/api_session.dart` (token, error, upload multipart).
 - Modul listing: `lib/listings/` (`models/`, `services/listing_service.dart`, `screens/`, `widgets/`), keranjang dan pesanan di `lib/orders/`, chat di `lib/chats/`. Test inti ada di `test/` dan memakai backend palsu (`test/listings/fake_listing_api.dart`), jadi tidak butuh internet.
 - Modul favorit: `lib/favorites/` (`models/favorite.dart`, `services/favorite_service.dart`, `favorites_store.dart`, `screens/favorites_page.dart`, `widgets/`). Test ada di `test/favorites/` dan memakai backend palsu.
 - Beranda (`lib/screens/beranda_page.dart`) mengambil listing dari API lewat `ListingService` dan memakai tombol hati modul favorit; notifikasi dan kartu jurnal di dalamnya masih lokal. Jurnal (`lib/sustainable_guides/screens/jurnal_page.dart`) masih menampilkan data contoh lokal.
