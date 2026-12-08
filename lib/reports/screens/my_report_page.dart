@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
+import '../../listings/widgets/listing_login_sheet.dart';
+import '../../listings/widgets/listing_style.dart';
 import '../models/report.dart';
 import '../services/report_service.dart';
 
 class MyReportsPage extends StatefulWidget {
-  const MyReportsPage({super.key});
+  const MyReportsPage({super.key, this.session});
+
+  final ApiSession? session;
 
   @override
   State<MyReportsPage> createState() => _MyReportsPageState();
@@ -13,11 +17,13 @@ class MyReportsPage extends StatefulWidget {
 
 class _MyReportsPageState extends State<MyReportsPage> {
   final ReportService _reportService = ReportService();
+  late final ApiSession _session = widget.session ?? ApiSession.instance;
 
   List<Report> _allReports = [];
   String _selectedStatus = 'Semua';
   bool _isLoading = true;
   String? _errorMessage;
+  bool _wasLoggedIn = false;
 
   final List<String> _statusFilters = [
     'Semua',
@@ -38,7 +44,35 @@ class _MyReportsPageState extends State<MyReportsPage> {
   @override
   void initState() {
     super.initState();
-    _loadReports();
+    _wasLoggedIn = _session.isLoggedIn;
+    _session.addListener(_onSessionChanged);
+    if (_wasLoggedIn) {
+      _loadReports();
+    } else {
+      _isLoading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
+  void _onSessionChanged() {
+    final loggedIn = _session.isLoggedIn;
+    if (loggedIn == _wasLoggedIn) return;
+    _wasLoggedIn = loggedIn;
+
+    if (loggedIn) {
+      _loadReports();
+    } else if (mounted) {
+      setState(() {
+        _allReports = [];
+        _errorMessage = null;
+        _isLoading = false;
+      });
+    }
   }
 
   String _extractErrorMessage(Object e) {
@@ -47,6 +81,16 @@ class _MyReportsPageState extends State<MyReportsPage> {
   }
 
   Future<void> _loadReports() async {
+    if (!_session.isLoggedIn) {
+      if (!mounted) return;
+      setState(() {
+        _allReports = [];
+        _errorMessage = null;
+        _isLoading = false;
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -57,6 +101,16 @@ class _MyReportsPageState extends State<MyReportsPage> {
       if (!mounted) return;
       setState(() {
         _allReports = reports;
+        _isLoading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 403 && !e.isProfileIncomplete) {
+        _session.logout();
+        return;
+      }
+      setState(() {
+        _errorMessage = _extractErrorMessage(e);
         _isLoading = false;
       });
     } catch (e) {
@@ -495,12 +549,33 @@ class _MyReportsPageState extends State<MyReportsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Laporan Saya'), centerTitle: false),
-      body: Column(
-        children: [
-          _buildFilterChips(),
-          const Divider(height: 1),
-          Expanded(child: _buildBody()),
-        ],
+      body: ListenableBuilder(
+        listenable: _session,
+        builder: (context, _) {
+          if (!_session.isLoggedIn) {
+            return ListView(
+              children: [
+                ListingMessage(
+                  icon: Icons.flag_outlined,
+                  title: 'Masuk untuk melihat laporan',
+                  message:
+                      'Kamu perlu masuk dengan akun Pakelagi terlebih dahulu '
+                      'untuk melihat dan mengelola laporan listing.',
+                  actionLabel: 'Masuk',
+                  onAction: () => showListingLoginSheet(context, _session),
+                ),
+              ],
+            );
+          }
+
+          return Column(
+            children: [
+              _buildFilterChips(),
+              const Divider(height: 1),
+              Expanded(child: _buildBody()),
+            ],
+          );
+        },
       ),
     );
   }

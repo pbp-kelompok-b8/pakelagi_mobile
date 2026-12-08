@@ -111,7 +111,7 @@ class _MainShellState extends State<MainShell> {
                     label: const Text('Favorit'),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => _openOwnReports,
+                    onPressed: _openOwnReports,
                     icon: const Icon(Icons.flag_outlined),
                     label: const Text('Laporan'),
                   ),
