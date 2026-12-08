@@ -29,6 +29,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       key: TextEditingController(),
   };
   late int _revision;
+  late bool _edit = widget.edit;
   OwnProfile? _original;
   String _contact = '';
   bool _busy = false,
@@ -36,6 +37,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       _removeAvatar = false,
       _removeCover = false;
   String? _error;
+  bool _saveUncertain = false;
   Map<String, List<String>> _errors = {};
   bool get _changedSession =>
       widget.session.authenticationRevision != _revision;
@@ -45,7 +47,8 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     super.initState();
     _revision = widget.session.authenticationRevision;
     widget.session.addListener(_sessionChanged);
-    if (widget.edit) _load();
+    _fields['email']!.text = widget.session.account?.email ?? '';
+    if (_edit) _load();
   }
 
   @override
@@ -55,6 +58,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     oldWidget.session.removeListener(_sessionChanged);
     widget.session.addListener(_sessionChanged);
     _revision = widget.session.authenticationRevision;
+    _edit = widget.edit;
     for (final controller in _fields.values) {
       controller.clear();
     }
@@ -64,9 +68,11 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     _removeCover = false;
     _errors = {};
     _error = null;
+    _saveUncertain = false;
     _busy = false;
     _loading = false;
-    if (widget.edit) _load();
+    _fields['email']!.text = widget.session.account?.email ?? '';
+    if (_edit) _load();
   }
 
   void _sessionChanged() {
@@ -81,7 +87,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     });
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool preserveDraft = false}) async {
     final session = widget.session;
     setState(() {
       _loading = true;
@@ -93,13 +99,32 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
         return;
       }
       _original = own;
-      final values = ProfileInput.fromProfile(own).toCreateJson();
-      for (final entry in _fields.entries) {
-        entry.value.text = values[entry.key] as String;
+      if (!preserveDraft) {
+        final values = ProfileInput.fromProfile(own).toCreateJson();
+        for (final entry in _fields.entries) {
+          entry.value.text = values[entry.key] as String;
+        }
+        _contact = own.contactType;
+        _removeAvatar = false;
+        _removeCover = false;
       }
-      _contact = own.contactType;
+      _edit = true;
+      _saveUncertain = false;
+      _errors = {};
+      if (preserveDraft) {
+        _error = 'Data tersimpan telah diperiksa. Draf tetap dipertahankan; tinjau sebelum menyimpan lagi.';
+      }
     } on ApiException catch (e) {
-      if (mounted && identical(session, widget.session)) _error = e.message;
+      if (mounted && identical(session, widget.session) && !_changedSession) {
+        if (e.isProfileIncomplete) {
+          _edit = false;
+          _original = null;
+          _saveUncertain = false;
+          _error = null;
+        } else {
+          _error = e.message;
+        }
+      }
     } finally {
       if (mounted && identical(session, widget.session)) {
         setState(() => _loading = false);
@@ -121,10 +146,10 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     displayName: _text('display_name'),
     bio: _text('bio'),
     city: _text('city'),
-    avatarUrl: widget.edit && _removeAvatar
+    avatarUrl: _edit && _removeAvatar
         ? _original!.profile.avatarUrl
         : _text('avatar_url'),
-    coverUrl: widget.edit && _removeCover
+    coverUrl: _edit && _removeCover
         ? _original!.profile.coverUrl
         : _text('cover_url'),
     contactType: _contact,
@@ -158,7 +183,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     });
     try {
       final service = ProfileService(session);
-      if (widget.edit) {
+      if (_edit) {
         await service.update(
           _original!,
           _input(),
@@ -173,9 +198,25 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       }
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
-      if (mounted && identical(session, widget.session)) {
+      if (mounted && identical(session, widget.session) && !_changedSession) {
+        if (!_edit &&
+            e.statusCode == 409 &&
+            e.code == 'profile_already_complete') {
+          _edit = true;
+          await _load();
+          return;
+        }
         setState(() {
-          _error = e.message;
+          if (e.isProfileIncomplete) {
+            _edit = false;
+            _original = null;
+            _removeAvatar = false;
+            _removeCover = false;
+          }
+          _saveUncertain = e.isNetworkError || (e.statusCode ?? 0) >= 500;
+          _error = _saveUncertain
+              ? 'Hasil penyimpanan belum diketahui. Periksa data tersimpan sebelum mengirim ulang.'
+              : e.message;
           _errors = e.fieldErrors;
         });
       }
@@ -214,7 +255,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
 
   String? _validate(String key, String value, int max) {
     // Flag penghapusan menang atas URL, sesuai kontrak PATCH.
-    if (widget.edit &&
+    if (_edit &&
         ((key == 'avatar_url' && _removeAvatar) ||
             (key == 'cover_url' && _removeCover))) {
       return null;
@@ -433,13 +474,14 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
                 ? Image.network(
                     url,
                     fit: BoxFit.cover,
+                    semanticLabel: 'Pratinjau $label',
                     errorBuilder: (_, _, _) => fallback,
                   )
                 : fallback,
           ),
         ),
         _field(key, '$label (URL)', 2048),
-        if (widget.edit)
+        if (_edit)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(
@@ -505,7 +547,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
         ),
       ),
       bottomNavigationBar:
-          _loading || _changedSession || (widget.edit && _original == null)
+          _loading || _changedSession || (_edit && _original == null)
           ? null
           : Container(
               decoration: const BoxDecoration(
@@ -550,7 +592,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
           ? const Center(child: CircularProgressIndicator())
           : _changedSession
           ? Center(child: Text(_error!))
-          : widget.edit && _original == null
+          : _edit && _original == null
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -570,7 +612,10 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!widget.edit)
+                        Text(
+                          'Username: ${_original?.account.username ?? widget.session.account?.username ?? ''}',
+                        ),
+                        if (!_edit)
                           Container(
                             padding: const EdgeInsets.all(14),
                             margin: const EdgeInsets.only(bottom: 16),
@@ -720,6 +765,13 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
                             helper: 'Opsional, belum diverifikasi. Bukan email kontak penjual dan tidak disalin otomatis.',
                           ),
                         ]),
+                        if (_saveUncertain)
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _load(preserveDraft: true),
+                            child: const Text('Periksa data tersimpan'),
+                          ),
                         if (_error != null)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 16),

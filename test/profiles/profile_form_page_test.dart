@@ -24,6 +24,191 @@ Future<void> save(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    '409 onboarding memuat profil sendiri lalu menyimpan lewat PATCH',
+    (tester) async {
+      final requests = <http.Request>[];
+      final session = ApiSession(
+        client: MockClient((r) async {
+          requests.add(r);
+          if (r.method == 'POST') {
+            return http.Response(
+              '{"error":{"code":"profile_already_complete"}}',
+              409,
+            );
+          }
+          return http.Response(jsonEncode(own()), 200);
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: ProfileFormPage(session: session)),
+      );
+      await tester.enterText(find.byKey(const Key('display_name')), 'Nina');
+      await save(tester);
+      expect(requests.map((r) => r.method), ['POST', 'GET']);
+      expect(requests.last.url.path, '/api/v1/profiles/me/');
+      expect(find.text('Satu langkah lagi'), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('bio')));
+      await tester.enterText(find.byKey(const Key('bio')), 'Bio baru');
+      await save(tester);
+      expect(requests.last.method, 'PATCH');
+      expect(jsonDecode(requests.last.body), {'bio': 'Bio baru'});
+    },
+  );
+
+  testWidgets('timeout simpan menawarkan periksa data tanpa mengulang POST', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    final session = ApiSession(
+      client: MockClient((r) async {
+        requests.add(r);
+        if (r.method == 'POST') throw TimeoutException('timeout');
+        return http.Response(jsonEncode(own()), 200);
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: ProfileFormPage(session: session)),
+    );
+    await tester.enterText(find.byKey(const Key('display_name')), 'Nina');
+    await save(tester);
+    expect(requests.map((r) => r.method), ['POST']);
+    expect(find.text('Nina'), findsWidgets);
+    await tester.ensureVisible(find.text('Periksa data tersimpan'));
+    await tester.tap(find.text('Periksa data tersimpan'));
+    await tester.pumpAndSettle();
+    expect(requests.map((r) => r.method), ['POST', 'GET']);
+    expect(find.text('Satu langkah lagi'), findsNothing);
+    expect(session.displayName, 'Nina');
+  });
+
+  testWidgets(
+    'edit profile_incomplete membuka onboarding dan menjaga input saat pemeriksaan timeout',
+    (tester) async {
+      var writes = 0;
+      final session = ApiSession(
+        client: MockClient((r) async {
+          if (r.method == 'GET') {
+            return http.Response(
+              '{"error":{"code":"profile_incomplete"}}',
+              403,
+            );
+          }
+          writes++;
+          throw TimeoutException('timeout');
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: ProfileFormPage(session: session, edit: true)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Satu langkah lagi'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('display_name')),
+        'Nama aman',
+      );
+      await save(tester);
+      await tester.ensureVisible(find.text('Periksa data tersimpan'));
+      await tester.tap(find.text('Periksa data tersimpan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nama aman'), findsOneWidget);
+      expect(session.profileComplete, isFalse);
+      expect(writes, 1);
+    },
+  );
+
+  testWidgets('username hanya-baca dan email akun tersedia saat onboarding', (
+    tester,
+  ) async {
+    final session = ApiSession(
+      client: MockClient(
+        (_) async => http.Response(
+          '{"token":"t","account":{"id":7,"username":"nina","email":"akun@example.com"},"profile_complete":false}',
+          200,
+        ),
+      ),
+    );
+    await session.login('nina', 'sandi');
+    await tester.pumpWidget(
+      MaterialApp(home: ProfileFormPage(session: session)),
+    );
+    expect(find.text('Username: nina'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('email')));
+    expect(find.text('akun@example.com'), findsOneWidget);
+    expect(find.textContaining('belum diverifikasi'), findsWidgets);
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(const Key('contact_value')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+  });
+
+  testWidgets(
+    'PATCH profile_incomplete berpindah ke POST tanpa menghapus input',
+    (tester) async {
+      final methods = <String>[];
+      final session = ApiSession(
+        client: MockClient((r) async {
+          methods.add(r.method);
+          if (r.method == 'PATCH') {
+            return http.Response(
+              '{"error":{"code":"profile_incomplete"}}',
+              403,
+            );
+          }
+          return http.Response(jsonEncode(own()), 200);
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: ProfileFormPage(session: session, edit: true)),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('bio')));
+      await tester.enterText(find.byKey(const Key('bio')), 'Bio aman');
+      await save(tester);
+      expect(find.text('Satu langkah lagi'), findsOneWidget);
+      expect(find.text('Bio aman'), findsOneWidget);
+      await save(tester);
+      expect(methods, ['GET', 'PATCH', 'POST']);
+    },
+  );
+
+  testWidgets(
+    'periksa data setelah timeout menjaga draf bila server masih menyimpan nilai lama',
+    (tester) async {
+      Map<String, dynamic>? patch;
+      var writes = 0;
+      final session = ApiSession(
+        client: MockClient((r) async {
+          if (r.method == 'GET') return http.Response(jsonEncode(own()), 200);
+          writes++;
+          patch = jsonDecode(r.body) as Map<String, dynamic>;
+          if (writes == 1) throw TimeoutException('timeout');
+          return http.Response(jsonEncode(own()), 200);
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: ProfileFormPage(session: session, edit: true)),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('bio')));
+      await tester.enterText(
+        find.byKey(const Key('bio')),
+        'Draf belum tersimpan',
+      );
+      await save(tester);
+      await tester.ensureVisible(find.text('Periksa data tersimpan'));
+      await tester.tap(find.text('Periksa data tersimpan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Draf belum tersimpan'), findsOneWidget);
+      expect(writes, 1);
+      await save(tester);
+      expect(patch, {'bio': 'Draf belum tersimpan'});
+    },
+  );
+
+  testWidgets(
     'respons form sesi lama tidak mengisi ulang data setelah objek sesi diganti',
     (tester) async {
       final pending = Completer<http.Response>();
