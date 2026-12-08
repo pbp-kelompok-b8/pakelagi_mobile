@@ -67,7 +67,7 @@ void main() {
     final api = FakeListingApi()..profileComplete = false;
     await _pumpSell(tester, api);
     await _login(tester);
-    expect(find.text('Lengkapi profil'), findsOneWidget);
+    expect(find.text('Satu langkah lagi'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 

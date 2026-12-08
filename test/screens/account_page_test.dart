@@ -39,7 +39,7 @@ void main() {
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pumpAndSettle();
-      expect(find.text('Lengkapi profil'), findsOneWidget);
+      expect(find.text('Satu langkah lagi'), findsOneWidget);
       expect(session.isLoggedIn, isTrue);
       expect(session.canManageListings, isFalse);
       await tester.pageBack();
@@ -80,8 +80,8 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
 
-    expect(find.text('Lengkapi profil'), findsOneWidget);
-    expect(find.textContaining('Kamu sudah masuk.'), findsOneWidget);
+    expect(find.text('Satu langkah lagi'), findsOneWidget);
+    expect(find.byKey(const Key('display_name')), findsOneWidget);
     expect(session.isLoggedIn, isTrue);
     expect(session.profileComplete, isFalse);
     expect(session.canManageListings, isFalse);

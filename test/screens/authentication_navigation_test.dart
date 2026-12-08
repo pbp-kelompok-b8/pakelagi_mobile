@@ -48,7 +48,7 @@ void main() {
       await tester.ensureVisible(find.text('Buat akun'));
       await tester.tap(find.text('Buat akun'));
       await tester.pumpAndSettle();
-      expect(find.text('Lengkapi profil'), findsOneWidget);
+      expect(find.text('Satu langkah lagi'), findsOneWidget);
       expect(writes, 0);
       expect(session.isLoggedIn, isTrue);
       session.setProfileComplete(true);
@@ -156,7 +156,7 @@ void main() {
       await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
       await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
       await tester.pumpAndSettle();
-      expect(find.text('Lengkapi profil'), findsOneWidget);
+      expect(find.text('Satu langkah lagi'), findsOneWidget);
       expect(api.requestsTo('/api/v1/favorites/', 'POST'), isEmpty);
       // Seam modul profil yang sudah ada, tanpa membuat form onboarding palsu.
       api.profileComplete = true;
@@ -200,7 +200,7 @@ void main() {
       );
       await tester.tap(find.byType(IconButton));
       await tester.pumpAndSettle();
-      expect(find.text('Lengkapi profil'), findsOneWidget);
+      expect(find.text('Satu langkah lagi'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(api.session.isLoggedIn, isTrue);
