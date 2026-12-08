@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_session.dart';
 import 'akun_guest_view.dart';
-import 'authentication_flow.dart';
+import '../profiles/screens/profile_form_page.dart';
 
 /// Integrasi autentikasi saja; bukan implementasi penuh profil Member.
 class AccountPage extends StatefulWidget {
@@ -79,10 +79,23 @@ class _AccountPageState extends State<AccountPage> {
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
-                        builder: (_) => const ProfileOnboardingNotice(),
+                        builder: (_) =>
+                            ProfileFormPage(session: widget.session),
                       ),
                     ),
                     child: const Text('Lengkapi profil'),
+                  )
+                else
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => ProfileFormPage(
+                          session: widget.session,
+                          edit: true,
+                        ),
+                      ),
+                    ),
+                    child: const Text('Edit profil'),
                   ),
                 FilledButton(
                   onPressed: _loggingOut ? null : _logout,

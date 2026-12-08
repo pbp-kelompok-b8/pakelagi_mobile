@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/api_session.dart';
+import '../profiles/screens/profile_form_page.dart';
 import 'login_page.dart';
 import 'register_page.dart';
 
@@ -37,7 +38,9 @@ class _AuthenticationFlowState extends State<_AuthenticationFlow> {
 
   Future<void> _onboard() async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const ProfileOnboardingNotice()),
+      MaterialPageRoute(
+        builder: (_) => ProfileFormPage(session: widget.session),
+      ),
     );
     if (!mounted) return;
     Navigator.of(context)
@@ -56,20 +59,4 @@ class _AuthenticationFlowState extends State<_AuthenticationFlow> {
           onLoggedIn: _complete,
           onRegister: () => setState(() => _register = true),
         );
-}
-
-/// Penghubung sampai form profil tersedia; tidak memberikan akses Member.
-class ProfileOnboardingNotice extends StatelessWidget {
-  const ProfileOnboardingNotice({super.key});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Lengkapi profil')),
-    body: const Padding(
-      padding: EdgeInsets.all(24),
-      child: Text(
-        'Kamu sudah masuk. Lengkapi nama tampilan untuk menjadi Member. Form profil belum tersedia; kamu tetap masuk jika meninggalkan halaman ini.',
-      ),
-    ),
-  );
 }

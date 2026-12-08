@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
-import '../../screens/authentication_flow.dart';
+import '../../profiles/screens/profile_form_page.dart';
 import '../../listings/widgets/listing_login_sheet.dart';
 import '../../listings/widgets/listing_style.dart';
 import '../favorites_store.dart';
@@ -19,7 +19,7 @@ Future<bool> ensureFavoriteAccess(
   if (!session.profileComplete) {
     if (!context.mounted) return false;
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const ProfileOnboardingNotice()),
+      MaterialPageRoute(builder: (_) => ProfileFormPage(session: session)),
     );
     return context.mounted && session.isLoggedIn && session.profileComplete;
   }
