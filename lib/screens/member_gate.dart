@@ -19,10 +19,14 @@ Future<bool> ensureMemberAccess(
         session.profileComplete;
   }
   if (!session.profileComplete) {
+    final revision = session.authenticationRevision;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => ProfileFormPage(session: session)),
     );
-    return context.mounted && session.isLoggedIn && session.profileComplete;
+    return context.mounted &&
+        revision == session.authenticationRevision &&
+        session.isLoggedIn &&
+        session.profileComplete;
   }
   return true;
 }

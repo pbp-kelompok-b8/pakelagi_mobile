@@ -332,13 +332,24 @@ class ApiSession extends ChangeNotifier {
   /// Error aman dikembalikan agar pemanggil dapat memberi feedback tanpa
   /// membuat pemanggil lama yang mengabaikan hasil melempar error tak tertangani.
   Future<ApiException?> logout() async {
+    final revision = _authenticationRevision;
+    final token = _token;
     try {
-      await sendJson('POST', 'auth/logout/');
+      // Revokasi harus tetap dibaca meski akun lain masuk saat request berjalan.
+      final response = await _send(
+        'POST',
+        apiUri('auth/logout/'),
+        rejectStale: false,
+      );
+      _decode(response, expireSession: false);
       return null;
     } on ApiException catch (error) {
       return error;
     } finally {
-      markSessionExpired(expired: false);
+      // Hapus sesi yang logout, bukan akun baru yang masuk saat request berjalan.
+      if (revision == _authenticationRevision || _token == token) {
+        markSessionExpired(expired: false);
+      }
     }
   }
 
@@ -359,7 +370,9 @@ class ApiSession extends ChangeNotifier {
     Uri uri, {
     Object? body,
     String accept = 'application/json',
+    bool rejectStale = true,
   }) async {
+    final revision = _authenticationRevision;
     final request = http.Request(method, uri);
     request.headers['Accept'] = accept;
     final origin = Uri.parse(baseUrl);
@@ -382,6 +395,14 @@ class ApiSession extends ChangeNotifier {
       final streamed = await _client.send(request).timeout(ApiConfig.timeout);
       final response = await http.Response.fromStream(streamed)
           .timeout(ApiConfig.timeout);
+      // Jangan menyerahkan data/error akun lama kepada sesi yang baru.
+      if (rejectStale && revision != _authenticationRevision) {
+        throw const ApiException(
+          'Sesi telah berubah. Silakan coba lagi.',
+          statusCode: 409,
+          code: 'stale_session',
+        );
+      }
       return response;
     } on TimeoutException {
       throw const ApiException(

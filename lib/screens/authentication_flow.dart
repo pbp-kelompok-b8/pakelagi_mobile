@@ -37,14 +37,18 @@ class _AuthenticationFlowState extends State<_AuthenticationFlow> {
   }
 
   Future<void> _onboard() async {
+    final revision = widget.session.authenticationRevision;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => ProfileFormPage(session: widget.session),
       ),
     );
     if (!mounted) return;
-    Navigator.of(context)
-        .pop(widget.session.isLoggedIn && widget.session.profileComplete);
+    Navigator.of(context).pop(
+      revision == widget.session.authenticationRevision &&
+          widget.session.isLoggedIn &&
+          widget.session.profileComplete,
+    );
   }
 
   @override

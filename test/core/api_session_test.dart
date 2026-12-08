@@ -12,6 +12,120 @@ const _base = 'https://pakelagi.test';
 
 void main() {
   group('ApiSession', () {
+    test(
+      'respons sesi lama tidak mengubah atau mengembalikan data ke sesi baru',
+      () async {
+        final pending = Completer<http.Response>();
+        final session = authenticatedSession((_) => pending.future);
+        await session.login('nina', 'sandi');
+        final oldRequest = session.getJson('profiles/me/');
+        final result = expectLater(
+          oldRequest,
+          throwsA(
+            isA<ApiException>().having((e) => e.code, 'code', 'stale_session'),
+          ),
+        );
+        await session.login('akun-baru', 'sandi');
+        session.updateProfileSummary(
+          displayName: 'Akun baru',
+          profileComplete: true,
+        );
+        pending.complete(
+          http.Response('{"profile":{"display_name":"Nina"}}', 200),
+        );
+        await result;
+        expect(session.isLoggedIn, isTrue);
+        expect(session.displayName, 'Akun baru');
+        expect(session.profileComplete, isTrue);
+      },
+    );
+
+    test(
+      'logout lama tidak menghapus sesi yang login saat revokasi berjalan',
+      () async {
+        final pending = Completer<http.Response>();
+        var logins = 0;
+        final session = ApiSession(
+          baseUrl: _base,
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/token/')) {
+              logins++;
+              return http.Response(
+                jsonEncode({
+                  'token': 'token-$logins',
+                  'account': {'id': logins, 'username': 'akun-$logins'},
+                }),
+                200,
+              );
+            }
+            return pending.future;
+          }),
+        );
+        await session.login('nina', 'sandi');
+        final logout = session.logout();
+        await session.login('akun-baru', 'sandi');
+        pending.complete(http.Response('', 204));
+        expect(await logout, isNull);
+        expect(session.isLoggedIn, isTrue);
+        expect(session.token, 'token-2');
+        expect(session.sessionExpired, isFalse);
+      },
+    );
+
+    test('login ulang token yang sama tidak mempertahankan token yang sedang dicabut', () async {
+      final pending = Completer<http.Response>();
+      final session = authenticatedSession((_) => pending.future);
+      await session.login('nina', 'sandi');
+      final logout = session.logout();
+      await session.login('nina', 'sandi');
+      pending.complete(http.Response('', 204));
+      expect(await logout, isNull);
+      expect(session.isLoggedIn, isFalse);
+      expect(session.token, isNull);
+    });
+
+    for (final status in [401, 403]) {
+      test('error $status dari request lama tidak merusak sesi baru', () async {
+        final pending = Completer<http.Response>();
+        final session = authenticatedSession((_) => pending.future);
+        await session.login('nina', 'sandi');
+        final result = expectLater(
+          session.getJson('profiles/me/'),
+          throwsA(isA<ApiException>()),
+        );
+        await session.login('akun-baru', 'sandi');
+        pending.complete(
+          http.Response('{"error":{"code":"profile_incomplete"}}', status),
+        );
+        await result;
+        expect(session.isLoggedIn, isTrue);
+        expect(session.profileComplete, isTrue);
+        expect(session.sessionExpired, isFalse);
+      });
+    }
+
+    test('instance baru tidak mewarisi token dari sesi lain', () async {
+      final session = authenticatedSession(
+        (_) async => http.Response('{}', 200),
+      );
+      await session.login('nina', 'sandi');
+      final restarted = ApiSession(baseUrl: _base);
+      addTearDown(restarted.dispose);
+      expect(restarted.isLoggedIn, isFalse);
+      expect(restarted.token, isNull);
+      expect(restarted.account, isNull);
+    });
+
+    test('logout dengan token dicabut tidak menandai logout sengaja sebagai sesi habis', () async {
+      final session = authenticatedSession(
+        (_) async => http.Response('{}', 401),
+      );
+      await session.login('nina', 'sandi');
+      await session.logout();
+      expect(session.isLoggedIn, isFalse);
+      expect(session.sessionExpired, isFalse);
+    });
+
     test('GET membangun URL API dengan parameter berulang', () async {
       late Uri requested;
       final session = ApiSession(

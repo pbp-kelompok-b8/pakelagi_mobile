@@ -186,6 +186,33 @@ void main() {
     },
   );
 
+  testWidgets(
+    'akun berubah saat onboarding login tidak melanjutkan aksi asal',
+    (tester) async {
+      final api = FakeFavoriteApi()..profileComplete = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FavoriteButton(session: api.session, listingId: 1),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(IconButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'david');
+      await tester.enterText(find.byType(TextFormField).last, 'rahasia');
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+      await tester.pumpAndSettle();
+      expect(find.text('Satu langkah lagi'), findsOneWidget);
+      await api.login();
+      api.session.setProfileComplete(true);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(api.requestsTo('/api/v1/favorites/', 'POST'), isEmpty);
+    },
+  );
+
   testWidgets('membatalkan Masuk tidak menjalankan aksi Favorit', (
     tester,
   ) async {

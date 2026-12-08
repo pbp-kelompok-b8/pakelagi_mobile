@@ -42,7 +42,12 @@ void main() {
       await session.login('nina', 'secret');
       final store = FavoritesStore.of(session);
       await store.refresh();
-      final update = store.updateNote(store.items.single, 'baru');
+      final update = expectLater(
+        store.updateNote(store.items.single, 'baru'),
+        throwsA(
+          isA<ApiException>().having((e) => e.code, 'kode', 'stale_session'),
+        ),
+      );
       session.markSessionExpired(expired: false);
       pending.complete(http.Response(jsonEncode(favorite), 200));
       await update;
