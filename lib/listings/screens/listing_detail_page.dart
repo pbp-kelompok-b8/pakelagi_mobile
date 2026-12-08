@@ -3,16 +3,16 @@ import 'package:flutter/material.dart';
 import '../../core/api_session.dart';
 import '../../favorites/favorites_store.dart';
 import '../../favorites/widgets/favorite_button.dart';
-import '../../reports/models/report.dart';
-import '../../reports/screens/my_report_page.dart';
-import '../../reports/screens/report_form_page.dart';
-import '../../reports/services/report_service.dart';
 import '../models/listing.dart';
 import '../services/listing_service.dart';
 import '../utils/format.dart';
 import '../widgets/listing_image.dart';
 import '../widgets/listing_style.dart';
 import 'listing_form_page.dart';
+
+import '../../reports/models/report.dart';
+import '../../reports/screens/report_form_page.dart';
+import '../../reports/services/report_service.dart';
 
 /// Halaman detail listing. Mengembalikan `true` lewat `Navigator.pop` kalau
 /// listing diubah atau dihapus, supaya daftar sebelumnya bisa dimuat ulang.
@@ -31,53 +31,16 @@ class ListingDetailPage extends StatefulWidget {
 }
 
 class _ListingDetailPageState extends State<ListingDetailPage> {
-  late final ReportService _reportService = ReportService(
-    session: widget.service.session,
-  );
-
   ListingDetail? _listing;
   ApiException? _error;
   bool _loading = true;
   bool _busy = false;
   bool _changed = false;
 
-  Report? _existingReport;
-  bool _checkingReport = false;
-  bool _wasLoggedIn = false;
-
   @override
   void initState() {
     super.initState();
-    _wasLoggedIn = widget.service.session.isLoggedIn;
-    widget.service.session.addListener(_onSessionChanged);
     _load();
-  }
-
-  @override
-  void dispose() {
-    widget.service.session.removeListener(_onSessionChanged);
-    super.dispose();
-  }
-
-  void _onSessionChanged() {
-    final loggedIn = widget.service.session.isLoggedIn;
-    if (loggedIn == _wasLoggedIn) return;
-    _wasLoggedIn = loggedIn;
-
-    if (!loggedIn) {
-      if (mounted) {
-        setState(() {
-          _existingReport = null;
-          _checkingReport = false;
-        });
-      }
-      return;
-    }
-
-    final listing = _listing;
-    if (listing != null && !listing.isOwner) {
-      _checkExistingReport(listing.id);
-    }
   }
 
   Future<void> _load() async {
@@ -92,9 +55,6 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
         _listing = listing;
         _loading = false;
       });
-      if (!listing.isOwner && widget.service.session.isLoggedIn) {
-        _checkExistingReport(listing.id);
-      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -103,22 +63,6 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
       });
       // Saat refresh, data lama tetap tampil; cukup beri tahu errornya.
       if (_listing != null) _toast(e.message);
-    }
-  }
-
-  Future<void> _checkExistingReport(int listingId) async {
-    if (!widget.service.session.isLoggedIn) return;
-    setState(() => _checkingReport = true);
-    try {
-      final existing = await _reportService.findReportForListing(listingId);
-      if (!mounted) return;
-      setState(() {
-        _existingReport = existing;
-        _checkingReport = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _checkingReport = false);
     }
   }
 
@@ -217,38 +161,19 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
   Future<void> _report() async {
     final listing = _listing;
     if (listing == null || _busy) return;
-
-    if (_existingReport != null) {
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => MyReportsPage(session: widget.service.session),
-        ),
-      );
-      if (mounted && widget.service.session.isLoggedIn) {
-        _checkExistingReport(listing.id);
-      }
-      return;
-    }
-
-    if (listing.isHidden) return;
-
     final created = await Navigator.of(context).push<Report>(
       MaterialPageRoute(
         builder: (_) => ReportFormPage(
           listingId: listing.id,
           listingTitle: listing.title,
-          service: _reportService,
+          service: ReportService(session: widget.service.session),
         ),
       ),
     );
-    if (!mounted) return;
-    if (created != null) {
-      setState(() => _existingReport = created);
+    if (created != null && mounted) {
       _toast(
         'Laporan berhasil dikirim. Terima kasih telah membantu menjaga komunitas.',
       );
-    } else if (widget.service.session.isLoggedIn) {
-      _checkExistingReport(listing.id);
     }
   }
 
@@ -465,47 +390,19 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
         _sellerCard(listing.seller),
         if (!listing.isOwner) ...[
           const SizedBox(height: 16),
-          _reportButton(listing),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF9A2E22),
+              ),
+              onPressed: _report,
+              icon: const Icon(Icons.flag_outlined, size: 18),
+              label: const Text('Laporkan listing ini'),
+            ),
+          ),
         ],
       ],
-    );
-  }
-
-  Widget _reportButton(ListingDetail listing) {
-    if (_existingReport != null) {
-      return SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: _report,
-          icon: const Icon(Icons.assignment_turned_in_outlined, size: 18),
-          label: Text(
-            'Sudah dilaporkan (${_existingReport!.status}) • Lihat laporan',
-          ),
-        ),
-      );
-    }
-
-    if (listing.isHidden) {
-      return const SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: null,
-          icon: Icon(Icons.visibility_off_outlined, size: 18),
-          label: Text('Listing disembunyikan moderator'),
-        ),
-      );
-    }
-
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFF9A2E22),
-        ),
-        onPressed: _checkingReport ? null : _report,
-        icon: const Icon(Icons.flag_outlined, size: 18),
-        label: const Text('Laporkan listing ini'),
-      ),
     );
   }
 
