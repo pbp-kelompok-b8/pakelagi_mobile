@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../profiles/services/account_deletion_recovery.dart';
+
 import '../favorites/screens/favorites_page.dart';
 import '../listings/models/listing_filter.dart';
 import '../listings/screens/listing_catalog_page.dart';
@@ -12,7 +14,10 @@ import 'account_page.dart';
 enum _Tab { beranda, katalog, jual, jurnal, akun }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key, this.listingService});
+  const MainShell({super.key, this.listingService, this.deletionAdapter});
+
+  /// Hanya tersedia setelah adapter login sesi Django terintegrasi.
+  final AccountDeletionAdapter? deletionAdapter;
 
   /// Bisa diganti di test supaya tidak memanggil server sungguhan.
   final ListingService? listingService;
@@ -83,6 +88,8 @@ class _MainShellState extends State<MainShell> {
                 Expanded(
                   child: AccountPage(
                     session: _listings.session,
+                    deletionAdapter: widget.deletionAdapter,
+                    onAccountDeleted: () => _select(_Tab.beranda),
                     onOpenJournal: () => _select(_Tab.jurnal),
                     onOpenListings: () => _select(_Tab.jual),
                     onOpenFavorites: _openFavorites,

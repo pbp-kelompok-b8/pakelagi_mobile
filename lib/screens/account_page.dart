@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_session.dart';
 import 'akun_guest_view.dart';
 import 'account_deletion_page.dart';
+import '../profiles/services/account_deletion_recovery.dart';
 import 'widgets/account_menu_section.dart';
 import '../profiles/screens/profile_form_page.dart';
 import '../profiles/models/profile.dart';
@@ -16,8 +17,12 @@ class AccountPage extends StatefulWidget {
     required this.onOpenJournal,
     this.onOpenListings,
     this.onOpenFavorites,
+    this.deletionAdapter,
+    this.onAccountDeleted,
   });
   final ApiSession session;
+  final AccountDeletionAdapter? deletionAdapter;
+  final VoidCallback? onAccountDeleted;
   final VoidCallback onOpenJournal;
   final VoidCallback? onOpenListings;
   final VoidCallback? onOpenFavorites;
@@ -120,6 +125,35 @@ class _AccountPageState extends State<AccountPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _deleteAccount() async {
+    final result = await Navigator.of(context).push<DeletionOutcome>(
+      MaterialPageRoute(
+        builder: (_) => AccountDeletionPage(
+          session: widget.session,
+          adapter: widget.deletionAdapter,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (result == DeletionOutcome.deleted) {
+      widget.onAccountDeleted?.call();
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Akun telah dihapus.')));
+    } else if (result == DeletionOutcome.expired) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('Masuk kembali')),
+            body: AkunGuestView(
+              session: widget.session,
+              onOpenJournal: widget.onOpenJournal,
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _edit() async {
@@ -434,13 +468,7 @@ class _AccountPageState extends State<AccountPage> {
                                 label: 'Hapus akun',
                                 icon: Icons.delete_outline,
                                 danger: true,
-                                onTap: () => Navigator.of(context).push<void>(
-                                  MaterialPageRoute(
-                                    builder: (_) => AccountDeletionPage(
-                                      session: widget.session,
-                                    ),
-                                  ),
-                                ),
+                                onTap: _deleteAccount,
                               ),
                           ],
                         ),

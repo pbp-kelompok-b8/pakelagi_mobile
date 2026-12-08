@@ -129,8 +129,10 @@ class FavoritesStore extends ChangeNotifier {
   }
 
   Future<Favorite> updateNote(Favorite favorite, String note) async {
+    final generation = _generation;
     try {
       final updated = await service.updateNote(favorite.id, note);
+      if (generation != _generation) return updated;
       _upsert(updated);
       notifyListeners();
       return updated;
