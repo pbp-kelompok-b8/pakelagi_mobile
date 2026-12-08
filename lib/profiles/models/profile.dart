@@ -126,15 +126,21 @@ class ProfileAccount {
     required this.username,
     required this.email,
     this.isModerator,
+    this.isStaff = false,
+    this.isSuperuser = false,
   });
   factory ProfileAccount.fromJson(Map<String, dynamic> json) => ProfileAccount(
     username: json['username'] as String,
     email: json['email'] as String? ?? '',
     isModerator: json['is_superuser'] as bool? ?? json['is_moderator'] as bool?,
+    isStaff: json['is_staff'] == true,
+    isSuperuser: json['is_superuser'] == true,
   );
   final String username;
   final String email;
   final bool? isModerator;
+  final bool isStaff;
+  final bool isSuperuser;
 }
 
 class OwnProfile {

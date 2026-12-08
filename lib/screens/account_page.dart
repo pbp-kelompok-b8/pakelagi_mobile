@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_session.dart';
 import 'akun_guest_view.dart';
+import 'account_deletion_page.dart';
 import 'widgets/account_menu_section.dart';
 import '../profiles/screens/profile_form_page.dart';
 import '../profiles/models/profile.dart';
@@ -427,12 +428,20 @@ class _AccountPageState extends State<AccountPage> {
                               icon: Icons.logout,
                               onTap: _loggingOut ? null : _logout,
                             ),
-                            const AccountMenuItem(
-                              label: 'Hapus akun',
-                              icon: Icons.delete_outline,
-                              danger: true,
-                              subtitle: 'Belum tersedia di aplikasi mobile.',
-                            ),
+                            if (_own?.account.isStaff != true &&
+                                _own?.account.isSuperuser != true)
+                              AccountMenuItem(
+                                label: 'Hapus akun',
+                                icon: Icons.delete_outline,
+                                danger: true,
+                                onTap: () => Navigator.of(context).push<void>(
+                                  MaterialPageRoute(
+                                    builder: (_) => AccountDeletionPage(
+                                      session: widget.session,
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                         const Padding(
