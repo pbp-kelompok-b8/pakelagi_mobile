@@ -132,30 +132,30 @@ class _MyReportsPageState extends State<MyReportsPage> {
   Color _statusColor(String status) {
     switch (status.toLowerCase()) {
       case 'open':
-        return Colors.orange.shade700;
+        return const Color(0xFFB45309);
       case 'reviewing':
-        return Colors.blue.shade700;
+        return const Color(0xFF1D4ED8);
       case 'resolved':
-        return Colors.green.shade700;
+        return ListingColors.green;
       case 'rejected':
-        return Colors.red.shade700;
+        return const Color(0xFF9A2E22);
       default:
-        return Colors.grey.shade700;
+        return ListingColors.muted;
     }
   }
 
   Color _statusBgColor(String status) {
     switch (status.toLowerCase()) {
       case 'open':
-        return Colors.orange.shade50;
+        return const Color(0xFFFEF3C7);
       case 'reviewing':
-        return Colors.blue.shade50;
+        return const Color(0xFFDBEAFE);
       case 'resolved':
-        return Colors.green.shade50;
+        return ListingColors.greenSoft;
       case 'rejected':
-        return Colors.red.shade50;
+        return const Color(0xFFFEE2E2);
       default:
-        return Colors.grey.shade100;
+        return ListingColors.surface;
     }
   }
 
@@ -163,9 +163,9 @@ class _MyReportsPageState extends State<MyReportsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Laporan?'),
+        title: const Text('Hapus laporan?'),
         content: Text(
-          'Laporan untuk "${report.listingTitle}" akan dihapus secara permanen.',
+          'Laporan untuk "${report.listingTitle}" akan dihapus permanen dan tidak bisa dikembalikan.',
         ),
         actions: [
           TextButton(
@@ -173,7 +173,9 @@ class _MyReportsPageState extends State<MyReportsPage> {
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF9A2E22),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Hapus'),
           ),
@@ -186,18 +188,26 @@ class _MyReportsPageState extends State<MyReportsPage> {
     try {
       await _reportService.deleteReport(report.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Laporan berhasil dihapus.')),
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Laporan berhasil dihapus.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       _loadReports();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_extractErrorMessage(e)),
-          backgroundColor: Colors.red,
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(_extractErrorMessage(e)),
+            backgroundColor: const Color(0xFF9A2E22),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
     }
   }
 
@@ -211,6 +221,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -228,14 +239,17 @@ class _MyReportsPageState extends State<MyReportsPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Edit Laporan',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    style: listingTitleStyle.copyWith(fontSize: 20),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     report.listingTitle,
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: ListingColors.muted,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -268,6 +282,10 @@ class _MyReportsPageState extends State<MyReportsPage> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: ListingColors.brand,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
                       onPressed: isSubmitting
                           ? null
                           : () async {
@@ -283,30 +301,39 @@ class _MyReportsPageState extends State<MyReportsPage> {
                                   Navigator.pop(ctx);
                                 }
                                 if (!mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Laporan diperbarui.'),
-                                  ),
-                                );
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Laporan diperbarui.'),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
                                 _loadReports();
                               } catch (e) {
                                 if (ctx.mounted) {
                                   setModalState(() => isSubmitting = false);
                                 }
                                 if (!mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(_extractErrorMessage(e)),
-                                    backgroundColor: Colors.red,
-                                  ),
-                                );
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(_extractErrorMessage(e)),
+                                      backgroundColor: const Color(0xFF9A2E22),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
                               }
                             },
                       child: isSubmitting
                           ? const SizedBox(
                               height: 18,
                               width: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
                           : const Text('Simpan Perubahan'),
                     ),
@@ -323,6 +350,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
   void _showReportDetail(Report report) {
     showModalBottomSheet(
       context: context,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -337,32 +365,36 @@ class _MyReportsPageState extends State<MyReportsPage> {
                 Expanded(
                   child: Text(
                     report.listingTitle,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: listingTitleStyle.copyWith(fontSize: 18),
                   ),
                 ),
+                const SizedBox(width: 8),
                 _buildStatusBadge(report.status),
               ],
             ),
             const SizedBox(height: 12),
             Text(
               'Alasan: ${report.reason}',
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: ListingColors.ink,
+              ),
             ),
             const SizedBox(height: 8),
-            Text(report.description),
+            Text(
+              report.description,
+              style: const TextStyle(color: ListingColors.ink, height: 1.5),
+            ),
             if (report.moderationNote != null &&
                 report.moderationNote!.trim().isNotEmpty) ...[
               const SizedBox(height: 16),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.grey.shade300),
+                  color: ListingColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: ListingColors.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -371,13 +403,18 @@ class _MyReportsPageState extends State<MyReportsPage> {
                       'Catatan Moderator',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
+                        color: ListingColors.ink,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       report.moderationNote!,
-                      style: const TextStyle(fontSize: 13),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: ListingColors.muted,
+                        height: 1.45,
+                      ),
                     ),
                   ],
                 ),
@@ -396,13 +433,13 @@ class _MyReportsPageState extends State<MyReportsPage> {
       decoration: BoxDecoration(
         color: _statusBgColor(status),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _statusColor(status).withValues(alpha: 0.3)),
+        border: Border.all(color: _statusColor(status).withValues(alpha: 0.25)),
       ),
       child: Text(
         status,
         style: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           color: _statusColor(status),
         ),
       ),
@@ -411,9 +448,9 @@ class _MyReportsPageState extends State<MyReportsPage> {
 
   Widget _buildFilterChips() {
     return SizedBox(
-      height: 48,
+      height: 52,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
         scrollDirection: Axis.horizontal,
         itemCount: _statusFilters.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
@@ -423,6 +460,18 @@ class _MyReportsPageState extends State<MyReportsPage> {
           return ChoiceChip(
             label: Text(status),
             selected: isSelected,
+            showCheckmark: false,
+            selectedColor: ListingColors.ink,
+            backgroundColor: Colors.white,
+            labelStyle: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: isSelected ? Colors.white : ListingColors.ink,
+            ),
+            side: BorderSide(
+              color: isSelected ? ListingColors.ink : ListingColors.border,
+            ),
+            shape: const StadiumBorder(),
             onSelected: (_) {
               setState(() => _selectedStatus = status);
             },
@@ -436,18 +485,18 @@ class _MyReportsPageState extends State<MyReportsPage> {
     final formattedDate =
         '${report.createdAt.day.toString().padLeft(2, '0')}/${report.createdAt.month.toString().padLeft(2, '0')}/${report.createdAt.year}';
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      elevation: 0.5,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade200),
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: ListingColors.border),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
         onTap: () => _showReportDetail(report),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -462,7 +511,8 @@ class _MyReportsPageState extends State<MyReportsPage> {
                           report.listingTitle,
                           style: const TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
+                            color: ListingColors.ink,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -470,26 +520,26 @@ class _MyReportsPageState extends State<MyReportsPage> {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.flag_outlined,
                               size: 14,
-                              color: Colors.grey.shade600,
+                              color: ListingColors.subtle,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               report.reason,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.grey.shade700,
+                                fontWeight: FontWeight.w600,
+                                color: ListingColors.muted,
                               ),
                             ),
                             const SizedBox(width: 8),
                             Text(
                               '• $formattedDate',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey.shade500,
+                                color: ListingColors.subtle,
                               ),
                             ),
                           ],
@@ -506,32 +556,35 @@ class _MyReportsPageState extends State<MyReportsPage> {
                 report.description,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 13,
-                  color: Colors.grey.shade800,
-                  height: 1.35,
+                  color: ListingColors.ink,
+                  height: 1.45,
                 ),
               ),
               if (report.isOpen) ...[
-                const Divider(height: 20),
+                const Divider(height: 22, color: ListingColors.border),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextButton.icon(
+                    OutlinedButton.icon(
                       onPressed: () => _showEditSheet(report),
                       icon: const Icon(Icons.edit_outlined, size: 16),
                       label: const Text('Ubah'),
-                      style: TextButton.styleFrom(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: ListingColors.ink,
+                        side: const BorderSide(color: ListingColors.border),
                         visualDensity: VisualDensity.compact,
                       ),
                     ),
                     const SizedBox(width: 8),
-                    TextButton.icon(
+                    OutlinedButton.icon(
                       onPressed: () => _confirmDelete(report),
-                      icon: const Icon(Icons.delete_outline, size: 16),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 16),
                       label: const Text('Hapus'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.red.shade700,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF9A2E22),
+                        side: const BorderSide(color: ListingColors.border),
                         visualDensity: VisualDensity.compact,
                       ),
                     ),
@@ -548,7 +601,13 @@ class _MyReportsPageState extends State<MyReportsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Laporan Saya'), centerTitle: false),
+      appBar: AppBar(
+        title: Text(
+          'Laporan Saya',
+          style: listingTitleStyle.copyWith(fontSize: 22),
+        ),
+        centerTitle: false,
+      ),
       body: ListenableBuilder(
         listenable: _session,
         builder: (context, _) {
@@ -571,7 +630,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
           return Column(
             children: [
               _buildFilterChips(),
-              const Divider(height: 1),
+              const Divider(height: 1, color: ListingColors.border),
               Expanded(child: _buildBody()),
             ],
           );
@@ -586,28 +645,16 @@ class _MyReportsPageState extends State<MyReportsPage> {
     }
 
     if (_errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.error_outline, size: 48, color: Colors.grey.shade400),
-              const SizedBox(height: 12),
-              Text(
-                _errorMessage!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade700),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _loadReports,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Coba Lagi'),
-              ),
-            ],
+      return ListView(
+        children: [
+          ListingMessage(
+            icon: Icons.wifi_off_rounded,
+            title: 'Laporan gagal dimuat',
+            message: _errorMessage!,
+            actionLabel: 'Coba lagi',
+            onAction: _loadReports,
           ),
-        ),
+        ],
       );
     }
 
@@ -619,28 +666,12 @@ class _MyReportsPageState extends State<MyReportsPage> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            SizedBox(height: MediaQuery.of(context).size.height * 0.22),
-            Icon(
-              Icons.assignment_turned_in_outlined,
-              size: 56,
-              color: Colors.grey.shade400,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _selectedStatus == 'Semua'
+            ListingMessage(
+              icon: Icons.assignment_turned_in_outlined,
+              title: _selectedStatus == 'Semua'
                   ? 'Belum ada laporan yang dibuat'
-                  : 'Tidak ada laporan dengan status $_selectedStatus',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                'Jika menemukan listing yang melanggar aturan, Anda dapat melaporkannya langsung dari halaman detail produk.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-              ),
+                  : 'Tidak ada laporan ${_selectedStatus.toLowerCase()}',
+              message: 'Jika menemukan listing yang melanggar aturan, kamu dapat melaporkannya langsung dari halaman detail produk.',
             ),
           ],
         ),
@@ -650,7 +681,7 @@ class _MyReportsPageState extends State<MyReportsPage> {
     return RefreshIndicator(
       onRefresh: _loadReports,
       child: ListView.builder(
-        padding: const EdgeInsets.only(top: 8, bottom: 24),
+        padding: const EdgeInsets.only(top: 10, bottom: 28),
         itemCount: reports.length,
         itemBuilder: (context, index) => _buildReportCard(reports[index]),
       ),
