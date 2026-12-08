@@ -9,6 +9,76 @@ import 'package:http/testing.dart';
 import 'package:pakelagi_mobile/profiles/services/account_deletion_service.dart';
 
 void main() {
+  test(
+    '400 username dan password salah menghasilkan error generik identik',
+    () async {
+      for (final body in [
+        '{"username":["Username tidak cocok"]}',
+        '{"password":["Password salah"]}',
+        '<html>secret</html>',
+      ]) {
+        final client = MockClient((_) async => http.Response(body, 400));
+        addTearDown(client.close);
+        final service = AccountDeletionService(
+          client: client,
+          baseUrl: 'https://api.example.test/',
+        );
+        await expectLater(
+          service.deleteAccount(
+            username: 'nina',
+            password: 'secret',
+            sessionId: 'session',
+            csrfToken: 'csrf',
+          ),
+          throwsA(
+            isA<ApiException>()
+                .having(
+                  (e) => e.message,
+                  'pesan generik',
+                  'Username atau kata sandi belum cocok. Periksa konfirmasi akun.',
+                )
+                .having((e) => e.fieldErrors, 'tanpa error per field', isEmpty),
+          ),
+        );
+      }
+    },
+  );
+
+  test(
+    'timeout setelah header respons tidak retry dan tidak mengklaim 204 sukses',
+    () async {
+      final stream = StreamController<List<int>>();
+      var calls = 0;
+      final client = MockClient.streaming((_, _) async {
+        calls++;
+        return http.StreamedResponse(stream.stream, 204);
+      });
+      addTearDown(client.close);
+      final service = AccountDeletionService(
+        client: client,
+        baseUrl: 'https://api.example.test',
+        timeout: const Duration(milliseconds: 10),
+      );
+      await expectLater(
+        service.deleteAccount(
+          username: 'nina',
+          password: 'secret',
+          sessionId: 'session',
+          csrfToken: 'csrf',
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'hasil tidak pasti',
+            'outcome_unknown',
+          ),
+        ),
+      );
+      await stream.close();
+      expect(calls, 1);
+    },
+  );
+
   for (final failure in ['network', 'timeout', 'stream']) {
     test(
       '$failure memiliki outcome tidak pasti tanpa retry atau bocor kredensial',

@@ -8,6 +8,41 @@ import 'package:pakelagi_mobile/core/api_session.dart';
 import 'package:pakelagi_mobile/screens/account_page.dart';
 
 void main() {
+  testWidgets('superuser non-staff tidak ditawarkan hapus akun', (
+    tester,
+  ) async {
+    final session = ApiSession(
+      client: MockClient((r) async {
+        if (r.url.path.endsWith('/token/')) {
+          return http.Response(
+            '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":true}',
+            200,
+          );
+        }
+        if (r.url.path.endsWith('/me/')) {
+          return http.Response(
+            '{"profile":{"user_id":7,"display_name":"Nina"},"account":{"username":"nina","is_staff":false,"is_superuser":true}}',
+            200,
+          );
+        }
+        return http.Response('{"count":0}', 200);
+      }),
+    );
+    addTearDown(session.dispose);
+    await session.login('nina', 'sandi');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(session: session, onOpenJournal: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus akun'), findsNothing);
+    expect(find.text('Keluar'), findsOneWidget);
+    expect(session.isLoggedIn, isTrue);
+  });
+
   for (final complete in [false, true]) {
     testWidgets(
       'Member profile_complete=$complete membuka dan membatalkan hapus akun',

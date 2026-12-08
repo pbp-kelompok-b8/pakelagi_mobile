@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:pakelagi_mobile/screens/account_page.dart';
+
 import 'package:pakelagi_mobile/screens/main_shell.dart';
 import 'package:pakelagi_mobile/listings/services/listing_service.dart';
 import 'package:pakelagi_mobile/profiles/services/account_deletion_recovery.dart';
@@ -27,6 +29,139 @@ class PageAdapter implements AccountDeletionAdapter {
 }
 
 void main() {
+  testWidgets('401 membuka Masuk tanpa feedback penghapusan berhasil', (
+    tester,
+  ) async {
+    final session = ApiSession(
+      client: MockClient(
+        (_) async => http.Response(
+          '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":false}',
+          200,
+        ),
+      ),
+    );
+    addTearDown(session.dispose);
+    await session.login('nina', 'sandi');
+    final adapter = PageAdapter();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(
+            session: session,
+            deletionAdapter: adapter,
+            onOpenJournal: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Hapus akun'));
+    await tester.tap(find.text('Hapus akun'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'nina');
+    await tester.enterText(find.byType(TextFormField).last, 'secret');
+    final submit = find.widgetWithText(
+      FilledButton,
+      'Hapus akun secara permanen',
+    );
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pump();
+    adapter.pending.completeError(
+      const ApiException('Sesi invalid.', statusCode: 401),
+    );
+    await tester.pumpAndSettle();
+    expect(session.account, isNull);
+    expect(session.token, isNull);
+    expect(session.sessionExpired, isTrue);
+    expect(adapter.clears, 1);
+    expect(find.text('Masuk kembali'), findsOneWidget);
+    expect(find.text('Masuk'), findsWidgets);
+    expect(find.text('Akun telah dihapus.'), findsNothing);
+    expect(find.text('Hapus akun secara permanen'), findsNothing);
+  });
+
+  testWidgets('submit kosong divalidasi melalui form tanpa memanggil adapter', (
+    tester,
+  ) async {
+    final session = ApiSession(
+      client: MockClient(
+        (_) async => http.Response(
+          '{"token":"t","account":{"id":7,"username":"nina"}}',
+          200,
+        ),
+      ),
+    );
+    addTearDown(session.dispose);
+    await session.login('nina', 'sandi');
+    final adapter = PageAdapter();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AccountDeletionPage(session: session, adapter: adapter),
+      ),
+    );
+    final submit = find.widgetWithText(
+      FilledButton,
+      'Hapus akun secara permanen',
+    );
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Username dan kata sandi saat ini wajib diisi.'),
+      findsNWidgets(2),
+    );
+    expect(adapter.calls, 0);
+    expect(adapter.clears, 0);
+    expect(session.isLoggedIn, isTrue);
+  });
+
+  testWidgets('tap ganda selama loading hanya memanggil penghapusan sekali', (
+    tester,
+  ) async {
+    final session = ApiSession(
+      client: MockClient(
+        (_) async => http.Response(
+          '{"token":"t","account":{"id":7,"username":"nina"}}',
+          200,
+        ),
+      ),
+    );
+    addTearDown(session.dispose);
+    await session.login('nina', 'sandi');
+    final adapter = PageAdapter();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AccountDeletionPage(session: session, adapter: adapter),
+      ),
+    );
+    await tester.enterText(find.byType(TextFormField).first, 'nina');
+    await tester.enterText(find.byType(TextFormField).last, 'secret');
+    final submit = find.widgetWithText(
+      FilledButton,
+      'Hapus akun secara permanen',
+    );
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.tap(submit);
+    await tester.pump();
+    expect(adapter.calls, 1);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Batal'))
+          .onPressed,
+      isNull,
+    );
+    adapter.pending.completeError(
+      const ApiException('Konfirmasi ditolak.', statusCode: 400),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(session.isLoggedIn, isTrue);
+  });
+
   for (final status in [400, 403, 429]) {
     testWidgets('gagal $status mempertahankan sesi dan membersihkan password', (
       tester,

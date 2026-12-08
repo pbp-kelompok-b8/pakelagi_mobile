@@ -58,6 +58,27 @@ void main() {
       expect(adapter.clears, status == 401 ? 1 : 0);
     });
   }
+  for (final status in [401, 500, null]) {
+    test('error tertunda $status tidak menghapus sesi pengganti', () async {
+      final session = await login();
+      final adapter = Adapter();
+      final recovery = AccountDeletionRecovery(
+        session: session,
+        adapter: adapter,
+      );
+      final result = recovery.submit('nina', 'secret');
+      await session.login('nina', 'new');
+      final revision = session.authenticationRevision;
+      adapter.pending.completeError(
+        ApiException('Jangan tampilkan kredensial', statusCode: status),
+      );
+      expect(await result, DeletionOutcome.stale);
+      expect(session.authenticationRevision, revision);
+      expect(session.isLoggedIn, isTrue);
+      expect(adapter.clears, 0);
+    });
+  }
+
   test('respons lama tidak menghapus sesi baru', () async {
     final session = await login();
     final adapter = Adapter();
