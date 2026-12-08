@@ -5,6 +5,7 @@ import '../../listings/widgets/listing_login_sheet.dart';
 import '../../listings/widgets/listing_style.dart';
 import '../models/report.dart';
 import '../services/report_service.dart';
+import 'moderation_reports_page.dart';
 
 class MyReportsPage extends StatefulWidget {
   const MyReportsPage({super.key, this.session});
@@ -607,6 +608,19 @@ class _MyReportsPageState extends State<MyReportsPage> {
           style: listingTitleStyle.copyWith(fontSize: 22),
         ),
         centerTitle: false,
+        actions: [
+          IconButton(
+            tooltip: 'Moderasi Laporan (Admin)',
+            onPressed: () {
+              Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => ModerationReportsPage(session: _session),
+                ),
+              );
+            },
+            icon: const Icon(Icons.shield_outlined),
+          ),
+        ],
       ),
       body: ListenableBuilder(
         listenable: _session,
