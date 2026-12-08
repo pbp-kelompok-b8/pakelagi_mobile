@@ -96,6 +96,8 @@ class _MainShellState extends State<MainShell> {
                   child: AccountPage(
                     session: _listings.session,
                     onOpenJournal: () => _select(_Tab.jurnal),
+                    onOpenListings: () => _select(_Tab.jual),
+                    onOpenFavorites: _openFavorites,
                   ),
                 ),
                 Wrap(
@@ -180,9 +182,7 @@ class _ModulePreview extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(description, textAlign: TextAlign.center),
-            ],
+            children: [Text(description, textAlign: TextAlign.center)],
           ),
         ),
       ),

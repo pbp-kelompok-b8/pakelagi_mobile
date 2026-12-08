@@ -19,15 +19,16 @@ class AkunGuestView extends StatelessWidget {
     openAuthentication(context, current, register: register);
   }
 
-  void _preview(BuildContext context, String title) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('$title — pratinjau tampilan saja.'),
-          behavior: SnackBarBehavior.floating,
+  void _about(BuildContext context) {
+    showAboutDialog(
+      context: context,
+      applicationName: 'Pakelagi',
+      children: [
+        const Text(
+          'Temukan rumah baru untuk pakaian preloved. Transaksi berlangsung di luar Pakelagi.',
         ),
-      );
+      ],
+    );
   }
 
   @override
@@ -176,7 +177,7 @@ class AkunGuestView extends StatelessWidget {
                     _MenuItem(
                       icon: Icons.info_outline_rounded,
                       label: 'Tentang Pakelagi',
-                      onTap: () => _preview(context, 'Tentang Pakelagi'),
+                      onTap: () => _about(context),
                     ),
                   ],
                 ),

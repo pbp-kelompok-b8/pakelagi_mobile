@@ -130,7 +130,7 @@ class ProfileAccount {
   factory ProfileAccount.fromJson(Map<String, dynamic> json) => ProfileAccount(
     username: json['username'] as String,
     email: json['email'] as String? ?? '',
-    isModerator: json['is_moderator'] as bool?,
+    isModerator: json['is_superuser'] as bool? ?? json['is_moderator'] as bool?,
   );
   final String username;
   final String email;

@@ -4,7 +4,7 @@ import '../../core/api_session.dart';
 import '../models/listing.dart';
 import '../services/listing_service.dart';
 import '../widgets/listing_card.dart';
-import '../widgets/listing_login_sheet.dart';
+import '../../screens/member_gate.dart';
 import '../widgets/listing_style.dart';
 import 'listing_detail_page.dart';
 import 'listing_form_page.dart';
@@ -104,67 +104,30 @@ class _GuestGate extends StatelessWidget {
             'Kamu perlu masuk dengan akun Pakelagi berprofil lengkap untuk '
             'memasang dan mengelola listing.',
         actionLabel: 'Masuk',
-        onAction: () => showListingLoginSheet(context, session),
+        onAction: () => ensureMemberAccess(context, session),
       ),
     ],
   );
 }
 
-class _ProfileGate extends StatefulWidget {
+class _ProfileGate extends StatelessWidget {
   const _ProfileGate({required this.service});
 
   final ListingService service;
 
   @override
-  State<_ProfileGate> createState() => _ProfileGateState();
-}
-
-class _ProfileGateState extends State<_ProfileGate> {
-  bool _checking = false;
-
-  // Profil dilengkapi di modul Akun atau web. Cek ulang lewat endpoint
-  // listing saya: 200 berarti profil sudah lengkap, 403 berarti belum.
-  Future<void> _check() async {
-    setState(() => _checking = true);
-    try {
-      await widget.service.fetchMine();
-      widget.service.session.setProfileComplete(true);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _checking = false);
-      if (e.statusCode == 403 && !e.isProfileIncomplete) {
-        // Sesi sudah tidak berlaku; kembali ke ajakan masuk.
-        _handleForbidden(widget.service.session, e);
-        return;
-      }
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              e.statusCode == 403 ? 'Profil kamu belum lengkap.' : e.message,
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    }
-  }
-
-  @override
   Widget build(BuildContext context) => ListView(
     children: [
       _Header(
-        subtitle: 'Halo, ${widget.service.session.account?.username ?? ''}.',
-        trailing: _LogoutButton(session: widget.service.session),
+        subtitle: 'Halo, ${service.session.account?.username ?? ''}.',
+        trailing: _LogoutButton(session: service.session),
       ),
       ListingMessage(
         icon: Icons.badge_outlined,
         title: 'Lengkapi profil dulu',
-        message:
-            'Isi nama tampilan di profilmu (tab Akun atau situs web) sebelum '
-            'memasang listing.',
-        actionLabel: _checking ? 'Memeriksa...' : 'Sudah, cek lagi',
-        onAction: _checking ? null : _check,
+        message: 'Isi nama tampilan di profilmu sebelum memasang listing.',
+        actionLabel: 'Lengkapi profil',
+        onAction: () => ensureMemberAccess(context, service.session),
       ),
     ],
   );

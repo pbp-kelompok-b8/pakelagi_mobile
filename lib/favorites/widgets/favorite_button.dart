@@ -1,30 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
-import '../../profiles/screens/profile_form_page.dart';
-import '../../listings/widgets/listing_login_sheet.dart';
+import '../../screens/member_gate.dart';
 import '../../listings/widgets/listing_style.dart';
 import '../favorites_store.dart';
 
-/// Pastikan pengguna boleh memakai favorit: guest diminta masuk dulu, akun
-/// tanpa profil lengkap diberi tahu. Mengembalikan `true` kalau boleh lanjut.
+/// Gerbang Member bersama, dipertahankan untuk pemanggil favorit.
 Future<bool> ensureFavoriteAccess(
   BuildContext context,
   ApiSession session,
-) async {
-  if (!session.isLoggedIn) {
-    final ready = await showListingLoginSheet(context, session);
-    if (!context.mounted || ready != true || !session.isLoggedIn) return false;
-  }
-  if (!session.profileComplete) {
-    if (!context.mounted) return false;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => ProfileFormPage(session: session)),
-    );
-    return context.mounted && session.isLoggedIn && session.profileComplete;
-  }
-  return true;
-}
+) => ensureMemberAccess(context, session);
 
 /// Simpan atau hapus favorit untuk [listingId], lalu tampilkan hasilnya.
 Future<void> toggleFavorite(

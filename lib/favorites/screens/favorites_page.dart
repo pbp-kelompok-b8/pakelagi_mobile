@@ -5,7 +5,7 @@ import '../../listings/screens/listing_detail_page.dart';
 import '../../listings/services/listing_service.dart';
 import '../../listings/utils/format.dart';
 import '../../listings/widgets/listing_image.dart';
-import '../../listings/widgets/listing_login_sheet.dart';
+import '../../screens/member_gate.dart';
 import '../../listings/widgets/listing_style.dart';
 import '../favorites_store.dart';
 import '../models/favorite.dart';
@@ -179,19 +179,19 @@ class _FavoritesPageState extends State<FavoritesPage> {
             'Simpan listing yang kamu incar, lalu lihat lagi kapan saja dari '
             'aplikasi maupun situs web Pakelagi.',
         actionLabel: 'Masuk',
-        onAction: () => showListingLoginSheet(context, _session),
+        onAction: () => ensureMemberAccess(context, _session),
       ),
     ],
   );
 
   Widget _profileGate() => ListView(
-    children: const [
+    children: [
       ListingMessage(
         icon: Icons.badge_outlined,
         title: 'Lengkapi profil dulu',
-        message:
-            'Isi nama tampilan di profilmu (tab Akun atau situs web) sebelum '
-            'memakai favorit.',
+        message: 'Isi nama tampilan di profilmu sebelum memakai favorit.',
+        actionLabel: 'Lengkapi profil',
+        onAction: () => ensureMemberAccess(context, _session),
       ),
     ],
   );
