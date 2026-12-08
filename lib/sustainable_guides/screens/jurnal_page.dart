@@ -4,6 +4,7 @@ import '../../core/api_session.dart';
 import '../models/guide.dart';
 import '../services/guide_api.dart';
 import 'guide_detail_page.dart';
+import 'my_drafts_page.dart';
 
 const _ink = Color(0xFF1D1A16);
 const _brand = Color(0xFFB04B25);
@@ -89,16 +90,10 @@ class _JurnalPageState extends State<JurnalPage> {
   }
 
   void _openDrafts() {
-    // Akan dihubungkan ke MyDraftsPage / GuideFormPage 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Halaman draf & tulis panduan akan dihubungkan di Tahap 3 & 4.'),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ),
-      );
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => MyDraftsPage(api: _api)),
+    );
   }
 
   @override

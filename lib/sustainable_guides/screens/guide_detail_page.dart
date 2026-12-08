@@ -55,6 +55,7 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
   late Guide _guide;
   late List<Guide> _relatedGuides;
   bool _isRefreshing = false;
+  String _authorAvatarUrl = '';
 
   // `initState()` dipanggil OTOMATIS tepat 1 kali saat halaman pertama kali dibuat.
   // Tempat yang tepat untuk menyiapkan data awal & memanggil API pertama kali.
@@ -78,6 +79,7 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
 
     // Langsung ambil versi terbaru dari server di background (tanpa bikin layar kosong dulu)
     _loadFreshDetail();
+    _loadAuthorAvatar();
     // Kalau halaman ini dibuka tanpa kiriman daftar rekomendasi, ambil dari API
     if (_relatedGuides.isEmpty) {
       _loadRelatedGuides();
@@ -111,6 +113,25 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
     }
   }
 
+  Future<void> _loadAuthorAvatar() async {
+    final authorId = _guide.author;
+    // Admin ("Tim Pakelagi") memang sengaja pakai inisial "TP" & biasanya tidak punya Profile.
+    if (authorId == null || _guide.authorName == 'Tim Pakelagi') return;
+
+    try {
+      final url = await _api.getAuthorAvatarUrl(authorId);
+      // Cek `mounted` karena kita baru saja melewati `await`.
+      if (!mounted) return;
+      // Hanya gambar ulang UI jika URL-nya berbeda dari state saat ini.
+      if (url != _authorAvatarUrl) {
+        setState(() => _authorAvatarUrl = url);
+      }
+    } on ApiException {
+      // Jika 404 (penulis belum melengkapi profil) atau jaringan error,
+      // biarkan `_authorAvatarUrl` tetap kosong agar otomatis menampilkan inisial.
+    }
+  }
+
   Future<void> _loadRelatedGuides() async {
     try {
       final all = await _api.getPublishedGuides();
@@ -128,10 +149,9 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
 
   // Dipanggil oleh RefreshIndicator ketika user menarik layar ke bawah (pull-to-refresh).
   Future<void> _reload() async {
-    // `Future.wait([...])` menjalankan beberapa proses async secara PARALEL (bersamaan).
-    // Di dalam list ini ada `collection if`: elemen kedua hanya ikut dijalankan jika list kosong.
     await Future.wait([
       _loadFreshDetail(),
+      _loadAuthorAvatar(), // <-- Ikut segarkan foto profil saat pull-to-refresh
       if (_relatedGuides.isEmpty) _loadRelatedGuides(),
     ]);
   }
@@ -414,24 +434,8 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
           // 3. Baris identitas penulis (lingkaran inisial + nama + tanggal & waktu baca)
           Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: _brandSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  _initials(_guide.authorName),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: _brand,
-                  ),
-                ),
-              ),
               const SizedBox(width: 10),
+              _authorAvatar(),
               // `Expanded` membuat Column teks mengambil sisa lebar Row agar tidak overflow jika nama panjang.
               Expanded(
                 child: Column(
@@ -492,6 +496,52 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
     );
   }
 
+
+  // Menampilkan foto profil bulat jika `_authorAvatarUrl` tersedia.
+  // Jika kosong, masih mengunduh, atau link gambar error -> fallback ke lingkaran inisial.
+  Widget _authorAvatar() {
+    // Nested function (fungsi di dalam fungsi) supaya widget lingkaran inisial
+    // tidak perlu ditulis berulang di 3 kondisi berbeda.
+    Widget initialsFallback() => Container(
+      width: 32,
+      height: 32,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: _brandSoft,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        _initials(_guide.authorName),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: _brand,
+        ),
+      ),
+    );
+
+    // Kalau belum ada URL foto profil, langsung tampilkan inisial.
+    if (_authorAvatarUrl.isEmpty) {
+      return initialsFallback();
+    }
+
+    // `ClipOval` memotong widget kotak (`Image.network`) menjadi lingkaran sempurna.
+    return ClipOval(
+      child: Image.network(
+        _authorAvatarUrl,
+        width: 32,
+        height: 32,
+        fit: BoxFit.cover,
+        // Ternary `? :`:
+        // - `progress == null` artinya unduhan selesai -> tampilkan `child` (fotonya).
+        // - Selain itu (masih mengunduh) -> tampilkan inisial dulu biar tidak kosong.
+        loadingBuilder: (context, child, progress) =>
+            progress == null ? child : initialsFallback(),
+        // Jika URL gambar rusak / gagal diakses -> mundur ke inisial huruf.
+        errorBuilder: (_, _, _) => initialsFallback(),
+      ),
+    );
+  }  
   // Bagian "Baca juga" di bawah artikel.
   Widget _relatedSection() => Container(
     width: double.infinity,

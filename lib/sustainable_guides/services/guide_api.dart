@@ -75,6 +75,24 @@ class GuideApi {
   Future<void> deleteDraft(int id) async {
     await _session.sendJson('DELETE', 'guides/$id/');
   }
+
+  /// GET `/api/v1/profiles/<userId>/` untuk mengambil `avatar_url` penulis.
+  /// Mengembalikan string kosong jika penulis belum punya profil atau foto.
+  Future<String> getAuthorAvatarUrl(int userId) async {
+    final data = await _session.getJson('profiles/$userId/');
+    if (data is! Map) return '';
+
+    // Antisipasi dua bentuk respons JSON:
+    // 1) Langsung: `{"avatar_url": "https://..."}`
+    // 2) Terbungkus: `{"profile": {"avatar_url": "https://..."}}`
+    final profileMap = data['profile'] is Map
+        ? Map<String, dynamic>.from(data['profile'] as Map)
+        : Map<String, dynamic>.from(data);
+
+    // Operator `?.` mencegah error jika `avatar_url` null,
+    // lalu `?? ''` memastikan hasil akhirnya selalu String (bukan null).
+    return profileMap['avatar_url']?.toString().trim() ?? '';
+  }
   
   List<Guide> _parseGuideList(dynamic data) {
     final List<dynamic> rawList;
