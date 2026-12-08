@@ -43,6 +43,20 @@ Future<void> _pumpDetail(
 }
 
 void main() {
+  testWidgets('kartu penjual membuka profil publik tanpa guard login', (
+    tester,
+  ) async {
+    final api = FakeListingApi();
+    await _pumpDetail(tester, api);
+    await tester.scrollUntilVisible(find.text('Lihat profil penjual'), 200);
+    await tester.ensureVisible(find.text('Lihat profil penjual'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lihat profil penjual'));
+    await tester.pumpAndSettle();
+    expect(find.text('Profil publik'), findsOneWidget);
+    expect(find.text('Masuk'), findsNothing);
+  });
+
   testWidgets('detail menampilkan data listing dari API', (tester) async {
     final api = FakeListingApi();
     Object? result = 'belum';

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
+import '../../profiles/screens/public_profile_page.dart';
 import '../../favorites/favorites_store.dart';
 import '../../favorites/widgets/favorite_button.dart';
 import '../models/listing.dart';
@@ -487,6 +488,17 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
                 ),
               ),
             ],
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => PublicProfilePage(
+                  session: widget.service.session,
+                  userId: seller.id,
+                ),
+              ),
+            ),
+            child: const Text('Lihat profil penjual'),
           ),
           const SizedBox(height: 10),
           const Text(
