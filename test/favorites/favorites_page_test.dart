@@ -26,6 +26,24 @@ Future<FakeFavoriteApi> _pumpPage(
 }
 
 void main() {
+  testWidgets('profil incomplete membuka onboarding lalu memuat favorit sekali', (
+    tester,
+  ) async {
+    final api = FakeFavoriteApi()..profileComplete = false;
+    await _pumpPage(tester, api: api);
+    expect(api.requestsTo('/api/v1/favorites/'), isEmpty);
+
+    await tester.tap(find.text('Lengkapi profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Satu langkah lagi'), findsOneWidget);
+    api.profileComplete = true;
+    api.session.setProfileComplete(true);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Semua · 3'), findsOneWidget);
+    expect(api.requestsTo('/api/v1/favorites/'), hasLength(1));
+  });
+
   testWidgets('guest diajak masuk dan tidak memanggil API favorit', (
     tester,
   ) async {

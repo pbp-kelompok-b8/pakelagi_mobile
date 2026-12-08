@@ -10,6 +10,25 @@ import 'package:pakelagi_mobile/screens/register_page.dart';
 import '../favorites/fake_favorite_api.dart';
 
 void main() {
+  testWidgets('Member lengkap langsung menjalankan Favorit sekali', (
+    tester,
+  ) async {
+    final api = FakeFavoriteApi();
+    await api.login();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FavoriteButton(session: api.session, listingId: 1),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(IconButton));
+    await tester.pumpAndSettle();
+    expect(api.requestsTo('/api/v1/favorites/', 'POST'), hasLength(1));
+    expect(find.byType(LoginPage), findsNothing);
+    expect(find.text('Satu langkah lagi'), findsNothing);
+  });
+
   testWidgets(
     'daftar dari Favorit menunggu onboarding lalu melanjutkan sekali',
     (tester) async {

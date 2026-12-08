@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -6,6 +8,243 @@ import 'package:pakelagi_mobile/core/api_session.dart';
 import 'package:pakelagi_mobile/screens/account_page.dart';
 
 void main() {
+  testWidgets('hitungan gagal dapat dicoba lagi tanpa mengulang profil', (
+    tester,
+  ) async {
+    var favoriteReads = 0;
+    var profileReads = 0;
+    final session = ApiSession(
+      client: MockClient((r) async {
+        if (r.url.path.endsWith('/token/')) {
+          return http.Response(
+            '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":true}',
+            200,
+          );
+        }
+        if (r.url.path.endsWith('/favorites/')) {
+          favoriteReads++;
+          return favoriteReads == 1
+              ? http.Response('{}', 500)
+              : http.Response('{"count":8}', 200);
+        }
+        if (r.url.path.endsWith('/me/')) {
+          profileReads++;
+          return http.Response(
+            '{"profile":{"user_id":7,"display_name":"Nina"},"account":{"username":"nina"}}',
+            200,
+          );
+        }
+        return http.Response('{"count":0}', 200);
+      }),
+    );
+    await session.login('nina', 'sandi');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(session: session, onOpenJournal: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Coba lagi Favorit'));
+    await tester.tap(find.byTooltip('Coba lagi Favorit'));
+    await tester.pumpAndSettle();
+    expect(find.text('8'), findsOneWidget);
+    expect(profileReads, 1);
+  });
+
+  testWidgets('Guest membuka informasi Tentang tanpa autentikasi', (
+    tester,
+  ) async {
+    final session = ApiSession(
+      client: MockClient((_) async => http.Response('{}', 500)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(session: session, onOpenJournal: () {}),
+        ),
+      ),
+    );
+    await tester.scrollUntilVisible(find.text('Tentang Pakelagi'), 300);
+    await tester.tap(find.text('Tentang Pakelagi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutDialog), findsOneWidget);
+    expect(
+      find.textContaining('Transaksi berlangsung di luar Pakelagi.'),
+      findsOneWidget,
+    );
+    expect(session.isLoggedIn, isFalse);
+  });
+
+  testWidgets('respons profil tertunda tidak memulihkan identitas akun lama', (
+    tester,
+  ) async {
+    final pending = Completer<http.Response>();
+    var login = 0;
+    final session = ApiSession(
+      client: MockClient((r) async {
+        if (r.url.path.endsWith('/token/')) {
+          login++;
+          return http.Response(
+            '{"token":"t$login","account":{"id":$login,"username":"user$login"},"profile_complete":true}',
+            200,
+          );
+        }
+        if (r.url.path.endsWith('/me/')) {
+          if (login == 1) return pending.future;
+          return http.Response(
+            '{"profile":{"user_id":2,"display_name":"Akun Baru"},"account":{"username":"user2"}}',
+            200,
+          );
+        }
+        return http.Response('{"count":0}', 200);
+      }),
+    );
+    await session.login('user1', 'sandi');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(session: session, onOpenJournal: () {}),
+        ),
+      ),
+    );
+    await tester.pump();
+    await session.login('user2', 'sandi');
+    await tester.pumpAndSettle();
+    pending.complete(
+      http.Response(
+        '{"profile":{"user_id":1,"display_name":"Akun Lama"},"account":{"username":"user1"}}',
+        200,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Akun Baru'), findsOneWidget);
+    expect(find.text('Akun Lama'), findsNothing);
+  });
+
+  for (final superuser in [false, true]) {
+    testWidgets(
+      'menu moderator mengikuti is_superuser=$superuser bukan is_staff',
+      (tester) async {
+        final session = ApiSession(
+          client: MockClient((r) async {
+            if (r.url.path.endsWith('/token/')) {
+              return http.Response(
+                '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":true}',
+                200,
+              );
+            }
+            if (!r.url.path.endsWith('/me/')) {
+              return http.Response('{"count":0,"results":[]}', 200);
+            }
+            return http.Response(
+              '{"profile":{"user_id":7,"display_name":"Nina"},"account":{"username":"nina","is_staff":true,"is_superuser":$superuser}}',
+              200,
+            );
+          }),
+        );
+        await session.login('nina', 'sandi');
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: AccountPage(session: session, onOpenJournal: () {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Moderasi'),
+          superuser ? findsOneWidget : findsNothing,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'hitungan aktivitas independen dan data privat hilang saat logout',
+    (tester) async {
+      final session = ApiSession(
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/token/')) {
+            return http.Response(
+              '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":true}',
+              200,
+            );
+          }
+          if (r.url.path.endsWith('/logout/')) return http.Response('', 204);
+          if (r.url.path.endsWith('/mine/')) {
+            return http.Response(
+              '{"count":12,"results":[],"counts":{"all":12}}',
+              200,
+            );
+          }
+          if (r.url.path.endsWith('/favorites/')) {
+            return http.Response('{}', 500);
+          }
+          return http.Response(
+            '{"profile":{"user_id":7,"display_name":"Nina Arum"},"account":{"username":"nina"}}',
+            200,
+          );
+        }),
+      );
+      await session.login('nina', 'sandi');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AccountPage(session: session, onOpenJournal: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('12'), findsOneWidget);
+      expect(find.text('Tidak tersedia'), findsWidgets);
+      expect(find.text('Nina Arum'), findsOneWidget);
+      await tester.ensureVisible(find.text('Keluar'));
+      await tester.tap(find.text('Keluar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nina Arum'), findsNothing);
+      expect(find.text('12'), findsNothing);
+      expect(find.text('Masuk'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Member melihat identitas server dan pintasan edit tanpa email privat',
+    (tester) async {
+      final session = ApiSession(
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/token/')) {
+            return http.Response(
+              '{"token":"test-token","account":{"id":7,"username":"nina"},"profile_complete":true}',
+              200,
+            );
+          }
+          return http.Response(
+            '{"profile":{"user_id":7,"display_name":"Nina Arum","city":"Depok"},"account":{"username":"nina","email":"privat@example.com"}}',
+            200,
+          );
+        }),
+      );
+      await session.login('nina', 'sandi');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AccountPage(session: session, onOpenJournal: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Nina Arum'), findsOneWidget);
+      expect(find.text('Depok'), findsOneWidget);
+      expect(find.text('privat@example.com'), findsNothing);
+      await tester.ensureVisible(find.text('Kontak penjual'));
+      await tester.tap(find.text('Kontak penjual'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('contact_value')), findsOneWidget);
+    },
+  );
+
   testWidgets(
     'Masuk dan Daftar berganti lokal, login belum lengkap menuju onboarding',
     (tester) async {
@@ -177,6 +416,7 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('Keluar'), findsOneWidget);
+    await tester.ensureVisible(find.text('Keluar'));
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(session.isLoggedIn, isFalse);

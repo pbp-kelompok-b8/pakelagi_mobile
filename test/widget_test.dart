@@ -33,12 +33,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tentang Pakelagi'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Tentang Pakelagi — pratinjau tampilan saja.'),
-      findsOneWidget,
-    );
-    ScaffoldMessenger.of(tester.element(find.text('Tentang Pakelagi')))
-        .hideCurrentSnackBar();
+    expect(find.byType(AboutDialog), findsOneWidget);
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jurnal slow fashion'));
     await tester.pumpAndSettle();

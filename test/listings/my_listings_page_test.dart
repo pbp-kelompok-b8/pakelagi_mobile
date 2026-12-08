@@ -72,12 +72,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Lengkapi profil dulu'), findsOneWidget);
-    await tester.tap(find.text('Sudah, cek lagi'));
+    expect(api.requestsTo('/api/v1/listings/mine/'), isEmpty);
+    await tester.tap(find.text('Lengkapi profil'));
     await tester.pumpAndSettle();
-    expect(find.text('Profil kamu belum lengkap.'), findsOneWidget);
+    expect(find.text('Satu langkah lagi'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(api.session.isLoggedIn, isTrue);
+    expect(find.text('Lengkapi profil dulu'), findsOneWidget);
 
+    await tester.tap(find.text('Lengkapi profil'));
+    await tester.pumpAndSettle();
     api.profileComplete = true;
-    await tester.tap(find.text('Sudah, cek lagi'));
+    api.session.setProfileComplete(true);
+    await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Kemeja flanel 21'), findsOneWidget);
     expect(tester.takeException(), isNull);
