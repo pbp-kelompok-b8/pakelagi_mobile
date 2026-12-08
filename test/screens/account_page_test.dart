@@ -8,6 +8,55 @@ import 'package:pakelagi_mobile/core/api_session.dart';
 import 'package:pakelagi_mobile/screens/account_page.dart';
 
 void main() {
+  for (final complete in [false, true]) {
+    testWidgets(
+      'Member profile_complete=$complete membuka dan membatalkan hapus akun',
+      (tester) async {
+        final requests = <http.Request>[];
+        final session = ApiSession(
+          client: MockClient((r) async {
+            requests.add(r);
+            if (r.url.path.endsWith('/token/')) {
+              return http.Response(
+                '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":$complete}',
+                200,
+              );
+            }
+            if (r.url.path.endsWith('/me/')) {
+              return http.Response(
+                '{"profile":{"user_id":7,"display_name":"Nina"},"account":{"username":"nina"}}',
+                200,
+              );
+            }
+            return http.Response('{"count":0}', 200);
+          }),
+        );
+        addTearDown(session.dispose);
+        await session.login('nina', 'sandi');
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: AccountPage(session: session, onOpenJournal: () {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final before = requests.length;
+        await tester.ensureVisible(find.text('Hapus akun'));
+        await tester.tap(find.text('Hapus akun'));
+        await tester.pumpAndSettle();
+        expect(find.text('Hapus akun secara permanen'), findsOneWidget);
+        await tester.ensureVisible(find.text('Batal'));
+        await tester.tap(find.text('Batal'));
+        await tester.pumpAndSettle();
+        expect(find.text('Hapus akun secara permanen'), findsNothing);
+        expect(session.isLoggedIn, isTrue);
+        expect(session.account?.username, 'nina');
+        expect(requests.length, before);
+      },
+    );
+  }
+
   testWidgets('kartu akun Member mengikuti layar sempit tanpa overflow', (
     tester,
   ) async {
@@ -43,7 +92,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nina Arum'), findsOneWidget);
     expect(find.text('NA'), findsOneWidget);
-    await tester.ensureVisible(find.text('Hapus akun'));
+    expect(find.text('Hapus akun'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.ensureVisible(find.text('Kontak penjual'));
     await tester.tap(find.text('Kontak penjual'));
@@ -198,6 +247,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.text('Hapus akun'), findsNothing);
         expect(
           find.text('Moderasi'),
           superuser ? findsOneWidget : findsNothing,
