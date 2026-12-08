@@ -58,7 +58,11 @@ class _FavoritesPageState extends State<FavoritesPage> {
     _wasMember = _isMember;
     _session.addListener(_onSessionChanged);
     // Selalu muat ulang saat dibuka supaya favorit dari situs web ikut tampil.
-    if (_wasMember) _store.refresh();
+    if (_wasMember) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isMember) _store.refresh();
+      });
+    }
   }
 
   @override

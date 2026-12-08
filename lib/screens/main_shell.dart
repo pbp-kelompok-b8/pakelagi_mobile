@@ -56,18 +56,6 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  void _openModule(String title, String description) {
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: Text(title)),
-          body: _ModulePreview(description: description),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return PopScope<void>(
@@ -99,26 +87,6 @@ class _MainShellState extends State<MainShell> {
                     onOpenListings: () => _select(_Tab.jual),
                     onOpenFavorites: _openFavorites,
                   ),
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _openFavorites,
-                      icon: const Icon(Icons.favorite_border_rounded),
-                      label: const Text('Favorit'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => _openModule(
-                        'Laporan dan Moderasi',
-                        'Pelaporan listing dan status laporan akan tersedia di sini.',
-                      ),
-                      icon: const Icon(Icons.flag_outlined),
-                      label: const Text('Laporan'),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -163,26 +131,6 @@ class _MainShellState extends State<MainShell> {
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModulePreview extends StatelessWidget {
-  const _ModulePreview({required this.description});
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [Text(description, textAlign: TextAlign.center)],
           ),
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_session.dart';
 import 'akun_guest_view.dart';
+import 'widgets/account_menu_section.dart';
 import '../profiles/screens/profile_form_page.dart';
 import '../profiles/models/profile.dart';
 import '../profiles/services/profile_service.dart';
@@ -156,6 +157,31 @@ class _AccountPageState extends State<AccountPage> {
     }
   }
 
+  Widget _avatarFallback() {
+    final name =
+        (_own?.profile.displayName ?? widget.session.account?.username ?? '')
+            .trim();
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part.characters.first.toUpperCase())
+        .join();
+    return ColoredBox(
+      color: const Color(0xFFF7DCCD),
+      child: Center(
+        child: Text(
+          initials.isEmpty ? '?' : initials,
+          style: const TextStyle(
+            color: Color(0xFFB04B25),
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.session,
@@ -178,136 +204,252 @@ class _AccountPageState extends State<AccountPage> {
               ),
             ],
           )
-        : SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Profil dan Akun',
-                    style: TextStyle(
-                      fontFamily: 'Fraunces',
-                      fontSize: 26,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (_loading) const LinearProgressIndicator(),
-                  if (_own case final own?) ...[
-                    CircleAvatar(
-                      backgroundImage: own.profile.avatarUrl.isNotEmpty
-                          ? NetworkImage(own.profile.avatarUrl)
-                          : null,
-                      onBackgroundImageError: own.profile.avatarUrl.isNotEmpty
-                          ? (_, _) {}
-                          : null,
-                      child: Text(
-                        own.profile.displayName.characters.first.toUpperCase(),
-                      ),
-                    ),
-                    Text(own.profile.displayName),
-                    if (own.profile.city.isNotEmpty) Text(own.profile.city),
-                  ],
-                  Text(widget.session.account!.username),
-                  if (_profileError != null) ...[
-                    Text(_profileError!),
-                    TextButton(
-                      onPressed: _loadProfile,
-                      child: const Text('Coba lagi'),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  if (!widget.session.profileComplete)
-                    OutlinedButton(
-                      onPressed: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              ProfileFormPage(session: widget.session),
-                        ),
-                      ),
-                      child: const Text('Lengkapi profil'),
-                    )
-                  else ...[
-                    TextButton(
-                      onPressed: () => _unavailable('Etalase'),
-                      child: const Text('Lihat etalase'),
-                    ),
-                    const Text('AKTIVITAS'),
-                    for (final entry in {
-                      'Listing saya': widget.onOpenListings,
-                      'Favorit': widget.onOpenFavorites,
-                      'Laporan saya': null,
-                      'Draf jurnal': null,
-                    }.entries)
-                      ListTile(
-                        title: Text(entry.key),
-                        trailing: _countErrors.contains(entry.key)
-                            ? IconButton(
-                                tooltip: 'Coba lagi ${entry.key}',
-                                icon: const Icon(Icons.refresh),
-                                onPressed: () => _loadCount(
-                                  entry.key,
-                                  entry.key == 'Favorit'
-                                      ? 'favorites/'
-                                      : 'listings/mine/',
-                                ),
-                              )
-                            : Text(
-                                _counts[entry.key]?.toString() ??
-                                    ([
-                                              'Laporan saya',
-                                              'Draf jurnal',
-                                            ].contains(entry.key) ||
-                                            _countErrors.contains(entry.key)
-                                        ? 'Tidak tersedia'
-                                        : '…'),
-                              ),
-                        onTap: entry.value ?? () => _unavailable(entry.key),
-                      ),
-                    const Text('PROFIL'),
-                    for (final label in [
-                      'Edit profil',
-                      'Kontak penjual',
-                      'Kota umum',
-                    ])
-                      ListTile(
-                        title: Text(label),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: _edit,
-                      ),
-                  ],
-                  if (_member && _own?.account.isModerator == true) ...[
-                    const Text('ADMIN'),
-                    ListTile(
-                      title: const Text('Moderasi'),
-                      onTap: () => _unavailable('Moderasi'),
-                    ),
-                  ],
-                  const Text('LAINNYA'),
-                  ListTile(
-                    title: const Text('Tentang Pakelagi'),
-                    onTap: () => showAboutDialog(
-                      context: context,
-                      applicationName: 'Pakelagi',
+        : ColoredBox(
+            color: const Color(0xFFFBF8F3),
+            child: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Text(
-                          'Temukan rumah baru untuk pakaian preloved. Transaksi berlangsung di luar Pakelagi.',
+                          'Akun',
+                          style: TextStyle(
+                            fontFamily: 'Fraunces',
+                            fontSize: 26,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (_loading) const LinearProgressIndicator(),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            border: Border.all(color: const Color(0xFFECE5D9)),
+                            borderRadius: BorderRadius.circular(28),
+                          ),
+                          child: Row(
+                            children: [
+                              ClipOval(
+                                child: SizedBox.square(
+                                  dimension: 72,
+                                  child:
+                                      _own?.profile.avatarUrl.isNotEmpty == true
+                                      ? Image.network(
+                                          _own!.profile.avatarUrl,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) =>
+                                              _avatarFallback(),
+                                        )
+                                      : _avatarFallback(),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (_own case final own?)
+                                      Text(
+                                        own.profile.displayName,
+                                        style: const TextStyle(
+                                          color: Color(0xFF1D1A16),
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    Text(
+                                      widget.session.account!.username,
+                                      style: const TextStyle(
+                                        color: Color(0xFF645C52),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    if (_own?.profile.city.isNotEmpty == true)
+                                      Text(
+                                        _own!.profile.city,
+                                        style: const TextStyle(
+                                          color: Color(0xFF645C52),
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    if (_member)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: OutlinedButton(
+                                          style: OutlinedButton.styleFrom(
+                                            minimumSize: const Size(0, 34),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                            ),
+                                            foregroundColor: const Color(
+                                              0xFF1D1A16,
+                                            ),
+                                            side: const BorderSide(
+                                              color: Color(0xFFDDD4C5),
+                                            ),
+                                            textStyle: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          onPressed: () =>
+                                              _unavailable('Etalase'),
+                                          child: const Text('Lihat etalase'),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_profileError != null) ...[
+                          Text(_profileError!),
+                          TextButton(
+                            onPressed: _loadProfile,
+                            child: const Text('Coba lagi'),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        if (!widget.session.profileComplete)
+                          OutlinedButton(
+                            onPressed: () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ProfileFormPage(session: widget.session),
+                              ),
+                            ),
+                            child: const Text('Lengkapi profil'),
+                          )
+                        else ...[
+                          AccountMenuSection(
+                            title: 'AKTIVITAS',
+                            children: [
+                              for (final entry in {
+                                'Listing saya': widget.onOpenListings,
+                                'Favorit': widget.onOpenFavorites,
+                                'Laporan saya': null,
+                                'Draf jurnal': null,
+                              }.entries)
+                                AccountMenuItem(
+                                  label: entry.key,
+                                  icon: {
+                                    'Listing saya': Icons.sell_outlined,
+                                    'Favorit': Icons.favorite_border,
+                                    'Laporan saya': Icons.flag_outlined,
+                                    'Draf jurnal': Icons.edit_note,
+                                  }[entry.key]!,
+                                  trailing: _countErrors.contains(entry.key)
+                                      ? IconButton(
+                                          tooltip: 'Coba lagi ${entry.key}',
+                                          icon: const Icon(Icons.refresh),
+                                          onPressed: () => _loadCount(
+                                            entry.key,
+                                            entry.key == 'Favorit'
+                                                ? 'favorites/'
+                                                : 'listings/mine/',
+                                          ),
+                                        )
+                                      : Text(
+                                          _counts[entry.key]?.toString() ??
+                                              ([
+                                                        'Laporan saya',
+                                                        'Draf jurnal',
+                                                      ].contains(entry.key) ||
+                                                      _countErrors.contains(
+                                                        entry.key,
+                                                      )
+                                                  ? 'Tidak tersedia'
+                                                  : '…'),
+                                        ),
+                                  onTap:
+                                      entry.value ??
+                                      () => _unavailable(entry.key),
+                                ),
+                            ],
+                          ),
+                          AccountMenuSection(
+                            title: 'PROFIL',
+                            children: [
+                              for (final label in [
+                                'Edit profil',
+                                'Kontak penjual',
+                                'Kota umum',
+                              ])
+                                AccountMenuItem(
+                                  label: label,
+                                  icon: {
+                                    'Edit profil': Icons.person_outline,
+                                    'Kontak penjual': Icons.alternate_email,
+                                    'Kota umum': Icons.location_on_outlined,
+                                  }[label]!,
+                                  onTap: _edit,
+                                ),
+                            ],
+                          ),
+                        ],
+                        if (_member && _own?.account.isModerator == true)
+                          AccountMenuSection(
+                            title: 'ADMIN',
+                            children: [
+                              AccountMenuItem(
+                                label: 'Moderasi',
+                                icon: Icons.shield_outlined,
+                                onTap: () => _unavailable('Moderasi'),
+                              ),
+                            ],
+                          ),
+                        AccountMenuSection(
+                          title: 'LAINNYA',
+                          children: [
+                            AccountMenuItem(
+                              label: 'Tentang Pakelagi',
+                              icon: Icons.info_outline,
+                              onTap: () => showAboutDialog(
+                                context: context,
+                                applicationName: 'Pakelagi',
+                                children: [
+                                  const Text(
+                                    'Temukan rumah baru untuk pakaian preloved. Transaksi berlangsung di luar Pakelagi.',
+                                  ),
+                                ],
+                              ),
+                            ),
+                            AccountMenuItem(
+                              label: _loggingOut
+                                  ? 'Mengakhiri sesi…'
+                                  : 'Keluar',
+                              icon: Icons.logout,
+                              onTap: _loggingOut ? null : _logout,
+                            ),
+                            const AccountMenuItem(
+                              label: 'Hapus akun',
+                              icon: Icons.delete_outline,
+                              danger: true,
+                              subtitle: 'Belum tersedia di aplikasi mobile.',
+                            ),
+                          ],
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.only(top: 24, bottom: 8),
+                          child: Text(
+                            'Transaksi berlangsung di luar Pakelagi.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Color(0xFF847B6F),
+                              fontSize: 11,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  ListTile(
-                    title: const Text('Hapus akun'),
-                    subtitle: const Text('Belum tersedia di aplikasi mobile.'),
-                    enabled: false,
-                  ),
-                  const Text('Transaksi berlangsung di luar Pakelagi.'),
-                  FilledButton(
-                    onPressed: _loggingOut ? null : _logout,
-                    child: Text(_loggingOut ? 'Mengakhiri sesi…' : 'Keluar'),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

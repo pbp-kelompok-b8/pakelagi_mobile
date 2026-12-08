@@ -80,17 +80,25 @@ class AkunGuestView extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: double.infinity,
+                      minHeight: 52,
+                    ),
                     child: FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: _ink,
                         foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 16,
+                        ),
+                        shape: const StadiumBorder(),
                         textStyle: const TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
+                          height: 1.33,
                         ),
                       ),
                       onPressed: () => _openAuthentication(context),
@@ -98,18 +106,26 @@ class AkunGuestView extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: double.infinity,
+                      minHeight: 52,
+                    ),
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: _ink,
                         side: const BorderSide(color: Color(0xFFDDD4C5)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 16,
+                        ),
+                        shape: const StadiumBorder(),
                         textStyle: const TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
+                          height: 1.33,
                         ),
                       ),
                       onPressed: () =>
@@ -145,6 +161,7 @@ class AkunGuestView extends StatelessWidget {
               child: Text(
                 'LAINNYA',
                 style: TextStyle(
+                  fontFamily: 'Plus Jakarta Sans',
                   color: Color(0xFF847B6F),
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -221,6 +238,7 @@ class _Benefit extends StatelessWidget {
             Text(
               title,
               style: const TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
                 height: 1.38,
@@ -231,7 +249,9 @@ class _Benefit extends StatelessWidget {
             Text(
               description,
               style: const TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
                 fontSize: 12,
+                fontWeight: FontWeight.w400,
                 height: 1.42,
                 color: Color(0xFF645C52),
               ),
@@ -275,6 +295,7 @@ class _MenuItem extends StatelessWidget {
             child: Text(
               label,
               style: const TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 height: 1.5,

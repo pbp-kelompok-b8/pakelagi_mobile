@@ -26,12 +26,14 @@ void main() {
 
   testWidgets('tab Akun punya pintasan ke Favorit', (tester) async {
     final api = FakeListingApi();
+    await api.session.login('nina', 'sandi');
     await tester.pumpWidget(MyApp(listingService: api.service));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Akun'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Favorit'));
+    await tester.ensureVisible(find.text('Favorit'));
+    await tester.tap(find.text('Favorit'));
     await tester.pumpAndSettle();
 
     expect(find.text('Favorit saya'), findsOneWidget);

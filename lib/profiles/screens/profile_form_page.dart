@@ -309,35 +309,72 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     int lines = 1,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 18),
-    child: TextFormField(
-      key: Key(key),
-      controller: _fields[key],
-      enabled: !_busy,
-      minLines: lines,
-      maxLines: lines,
-      textInputAction: TextInputAction.next,
-      keyboardType: key.contains('url')
-          ? TextInputType.url
-          : key == 'phone_number'
-          ? TextInputType.phone
-          : key == 'email' || (key == 'contact_value' && _contact == 'email')
-          ? TextInputType.emailAddress
-          : TextInputType.text,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        helperText: helper,
-        helperMaxLines: 4,
-        errorMaxLines: 4,
-        errorText: _errors[key]?.join('\n'),
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      validator: (v) => _validate(key, v!.trim(), max),
-      onChanged: (_) => setState(() {
-        _errors.remove(key);
-      }),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: Color(0xFF645C52),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (key == 'bio')
+              Text(
+                '${_fields[key]!.text.length} / $max',
+                style: const TextStyle(color: Color(0xFF847B6F), fontSize: 12),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          key: Key(key),
+          controller: _fields[key],
+          enabled: !_busy,
+          minLines: lines,
+          maxLines: lines,
+          textInputAction: TextInputAction.next,
+          keyboardType: key.contains('url')
+              ? TextInputType.url
+              : key == 'phone_number'
+              ? TextInputType.phone
+              : key == 'email' ||
+                    (key == 'contact_value' && _contact == 'email')
+              ? TextInputType.emailAddress
+              : TextInputType.text,
+          decoration: InputDecoration(
+            hintText: hint,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+            helperStyle: const TextStyle(
+              color: Color(0xFF847B6F),
+              fontSize: 12,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Color(0xFFDDD4C5)),
+            ),
+            helperText: helper,
+            helperMaxLines: 4,
+            errorMaxLines: 4,
+            errorText: _errors[key]?.join('\n'),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          validator: (v) => _validate(key, v!.trim(), max),
+          onChanged: (_) => setState(() {
+            _errors.remove(key);
+          }),
+        ),
+      ],
     ),
   );
 
@@ -351,29 +388,55 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
         uri.scheme == 'https' &&
         uri.host.isNotEmpty &&
         _validate(key, url, 2048) == null;
+    final names = _text('display_name')
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .take(2);
+    final initials = names.map((s) => s.characters.first).join().toUpperCase();
     final fallback = Center(
-      child: Icon(
-        key == 'avatar_url' ? Icons.person_outline : Icons.landscape_outlined,
-        semanticLabel: 'Pratinjau $label tidak tersedia',
-      ),
+      child: key == 'avatar_url' && initials.isNotEmpty
+          ? Text(
+              initials,
+              style: const TextStyle(
+                fontFamily: 'Fraunces',
+                fontSize: 26,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFB04B25),
+              ),
+            )
+          : Icon(
+              key == 'avatar_url'
+                  ? Icons.person_outline
+                  : Icons.landscape_outlined,
+              color: const Color(0xFFB04B25),
+              semanticLabel: 'Pratinjau $label tidak tersedia',
+            ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          height: 96,
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF5F0E8),
-            borderRadius: BorderRadius.circular(12),
+        Align(
+          child: Container(
+            width: key == 'avatar_url' ? 96 : double.infinity,
+            height: 96,
+            margin: const EdgeInsets.only(bottom: 12),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: key == 'avatar_url'
+                  ? const Color(0xFFF7DCCD)
+                  : const Color(0xFFF5F0E8),
+              borderRadius: BorderRadius.circular(
+                key == 'avatar_url' ? 999 : 14,
+              ),
+            ),
+            child: canPreview
+                ? Image.network(
+                    url,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => fallback,
+                  )
+                : fallback,
           ),
-          child: canPreview
-              ? Image.network(
-                  url,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => fallback,
-                )
-              : fallback,
         ),
         _field(key, '$label (URL)', 2048),
         if (widget.edit)
@@ -397,6 +460,23 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     );
   }
 
+  Widget _card(List<Widget> children) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+    margin: const EdgeInsets.only(bottom: 16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(28),
+      border: Border.all(color: const Color(0xFFECE5D9)),
+    ),
+    child: Material(
+      color: Colors.transparent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
@@ -404,14 +484,68 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       backgroundColor: const Color(0xFFFBF8F3),
       appBar: AppBar(
         backgroundColor: const Color(0xFFFBF8F3),
-        title: const Text('Profil'),
+        surfaceTintColor: Colors.transparent,
+        title: const Text(
+          'Profil',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+        leadingWidth: 64,
         centerTitle: true,
-        leading: IconButton(
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          icon: const Icon(Icons.arrow_back),
-          onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
+        leading: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: IconButton(
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xFFF5F0E8),
+            ),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.arrow_back, size: 22),
+            onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
+          ),
         ),
       ),
+      bottomNavigationBar:
+          _loading || _changedSession || (widget.edit && _original == null)
+          ? null
+          : Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x231D1A15),
+                    blurRadius: 32,
+                    offset: Offset(0, -8),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+                  child: Center(
+                    heightFactor: 1,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF1D1A16),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(52),
+                          shape: const StadiumBorder(),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        onPressed: _busy ? null : _save,
+                        child: Text(_busy ? 'Menyimpan…' : 'Simpan profil'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _changedSession
@@ -438,11 +572,11 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
                       children: [
                         if (!widget.edit)
                           Container(
-                            padding: const EdgeInsets.all(16),
-                            margin: const EdgeInsets.only(bottom: 24),
+                            padding: const EdgeInsets.all(14),
+                            margin: const EdgeInsets.only(bottom: 16),
                             decoration: BoxDecoration(
                               color: const Color(0xFFFBF2DC),
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                             child: const Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,98 +584,142 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
                                 Text(
                                   'Satu langkah lagi',
                                   style: TextStyle(
-                                    fontFamily: 'Fraunces',
-                                    fontSize: 26,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
                                     color: Color(0xFF8A6416),
                                   ),
                                 ),
                                 Text(
                                   'Isi nama tampilan untuk menjadi Member. Field lain opsional.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF645C52),
+                                    height: 1.42,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                        _field('display_name', 'Nama tampilan', 150),
-                        _field('bio', 'Bio (opsional)', 500, lines: 3),
-                        _field(
-                          'city',
-                          'Kota umum',
-                          100,
-                          helper: 'Tampil di etalase. Isi kota/area umum, bukan alamat rumah.',
-                        ),
                         _image('avatar_url', 'Foto profil', _removeAvatar),
-                        _image('cover_url', 'Foto sampul', _removeCover),
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 24),
-                          child: Text(
-                            'Gunakan URL HTTPS eksternal, bukan upload. Host gambar dapat menerima alamat IP pengguna. Menghapus URL tidak menghapus file di layanan eksternal.',
+                        const SizedBox(height: 16),
+                        _card([
+                          _field('display_name', 'Nama tampilan', 150),
+                          _field('bio', 'Bio (opsional)', 500, lines: 3),
+                          _field(
+                            'city',
+                            'Kota umum',
+                            100,
+                            helper: 'Tampil di etalase. Isi kota/area umum, bukan alamat rumah.',
                           ),
-                        ),
-                        const Text(
-                          'Kontak penjual',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 18,
-                          ),
-                        ),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            for (final entry in {
-                              'instagram': 'Instagram',
-                              'email': 'Email',
-                              'other': 'Lainnya',
-                            }.entries)
-                              ChoiceChip(
-                                label: Text(entry.value),
-                                selected: _contact == entry.key,
-                                onSelected: _busy
-                                    ? null
-                                    : (selected) => setState(() {
-                                        _contact = selected ? entry.key : '';
-                                        _errors.remove('contact_type');
-                                        _errors.remove('contact_value');
-                                      }),
-                              ),
-                          ],
-                        ),
-                        if (_errors['contact_type'] case final errors?)
-                          Semantics(
-                            liveRegion: true,
+                        ]),
+                        _card([
+                          _image('cover_url', 'Foto sampul', _removeCover),
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 24),
                             child: Text(
-                              errors.join('\n'),
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
+                              'Gunakan URL HTTPS eksternal, bukan upload. Host gambar dapat menerima alamat IP pengguna. Menghapus URL tidak menghapus file di layanan eksternal.',
                             ),
                           ),
-                        const SizedBox(height: 16),
-                        _field(
-                          'contact_value',
-                          _contact == 'instagram'
-                              ? 'Akun Instagram'
-                              : _contact == 'email'
-                              ? 'Email kontak penjual'
-                              : 'Nilai kontak',
-                          254,
-                          hint: _contact == 'instagram'
-                              ? '@nama.akun'
-                              : _contact == 'email'
-                              ? 'kontak@example.com'
-                              : 'Teks atau URL HTTP/HTTPS aman',
-                        ),
-                        _field(
-                          'phone_number',
-                          'Nomor telepon (opsional)',
-                          16,
-                          helper: 'Opsional dan tidak diverifikasi. Awalan 08 dinormalisasi ke +62.',
-                        ),
-                        _field(
-                          'email',
-                          'Email akun (privat)',
-                          254,
-                          helper: 'Opsional, belum diverifikasi. Bukan email kontak penjual dan tidak disalin otomatis.',
-                        ),
+                        ]),
+                        _card([
+                          const Text(
+                            'Kontak penjual',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Hanya terlihat oleh member yang sudah login, bukan guest.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF847B6F),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          const Text(
+                            'Metode utama',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF645C52),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              for (final entry in {
+                                'instagram': 'Instagram',
+                                'email': 'Email',
+                                'other': 'Lainnya',
+                              }.entries)
+                                ChoiceChip(
+                                  showCheckmark: false,
+                                  selectedColor: const Color(0xFF1D1A16),
+                                  backgroundColor: Colors.white,
+                                  side: const BorderSide(
+                                    color: Color(0xFFDDD4C5),
+                                  ),
+                                  shape: const StadiumBorder(),
+                                  labelStyle: TextStyle(
+                                    color: _contact == entry.key
+                                        ? Colors.white
+                                        : const Color(0xFF1D1A16),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  label: Text(entry.value),
+                                  selected: _contact == entry.key,
+                                  onSelected: _busy
+                                      ? null
+                                      : (selected) => setState(() {
+                                          _contact = selected ? entry.key : '';
+                                          _errors.remove('contact_type');
+                                          _errors.remove('contact_value');
+                                        }),
+                                ),
+                            ],
+                          ),
+                          if (_errors['contact_type'] case final errors?)
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                errors.join('\n'),
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 16),
+                          _field(
+                            'contact_value',
+                            _contact == 'instagram'
+                                ? 'Akun Instagram'
+                                : _contact == 'email'
+                                ? 'Email kontak penjual'
+                                : 'Nilai kontak',
+                            254,
+                            hint: _contact == 'instagram'
+                                ? '@nama.akun'
+                                : _contact == 'email'
+                                ? 'kontak@example.com'
+                                : 'Teks atau URL HTTP/HTTPS aman',
+                          ),
+                          _field(
+                            'phone_number',
+                            'Nomor telepon (opsional)',
+                            16,
+                            helper: 'Opsional dan tidak diverifikasi. Awalan 08 dinormalisasi ke +62.',
+                          ),
+                          _field(
+                            'email',
+                            'Email akun (privat)',
+                            254,
+                            helper: 'Opsional, belum diverifikasi. Bukan email kontak penjual dan tidak disalin otomatis.',
+                          ),
+                        ]),
                         if (_error != null)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 16),
@@ -550,14 +728,6 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
                               child: Text(_error!),
                             ),
                           ),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFB04B25),
-                            minimumSize: const Size.fromHeight(48),
-                          ),
-                          onPressed: _busy ? null : _save,
-                          child: Text(_busy ? 'Menyimpan…' : 'Simpan profil'),
-                        ),
                       ],
                     ),
                   ),

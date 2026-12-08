@@ -8,6 +8,51 @@ import 'package:pakelagi_mobile/core/api_session.dart';
 import 'package:pakelagi_mobile/screens/account_page.dart';
 
 void main() {
+  testWidgets('kartu akun Member mengikuti layar sempit tanpa overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final session = ApiSession(
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/token/')) {
+          return http.Response(
+            '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":true}',
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/me/')) {
+          return http.Response(
+            '{"profile":{"user_id":7,"display_name":"Nina Arum","city":"Depok"},"account":{"username":"nina","is_superuser":true}}',
+            200,
+          );
+        }
+        return http.Response('{"count":12}', 200);
+      }),
+    );
+    await session.login('nina', 'sandi');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(session: session, onOpenJournal: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Nina Arum'), findsOneWidget);
+    expect(find.text('NA'), findsOneWidget);
+    await tester.ensureVisible(find.text('Hapus akun'));
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Kontak penjual'));
+    await tester.tap(find.text('Kontak penjual'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('email')));
+    expect(find.text('Simpan profil'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('hitungan gagal dapat dicoba lagi tanpa mengulang profil', (
     tester,
   ) async {
