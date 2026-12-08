@@ -28,7 +28,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     ])
       key: TextEditingController(),
   };
-  late final int _revision;
+  late int _revision;
   OwnProfile? _original;
   String _contact = '';
   bool _busy = false,
@@ -48,6 +48,27 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     if (widget.edit) _load();
   }
 
+  @override
+  void didUpdateWidget(covariant ProfileFormPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.session, widget.session)) return;
+    oldWidget.session.removeListener(_sessionChanged);
+    widget.session.addListener(_sessionChanged);
+    _revision = widget.session.authenticationRevision;
+    for (final controller in _fields.values) {
+      controller.clear();
+    }
+    _original = null;
+    _contact = '';
+    _removeAvatar = false;
+    _removeCover = false;
+    _errors = {};
+    _error = null;
+    _busy = false;
+    _loading = false;
+    if (widget.edit) _load();
+  }
+
   void _sessionChanged() {
     if (!_changedSession || !mounted) return;
     for (final c in _fields.values) {
@@ -61,13 +82,16 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
   }
 
   Future<void> _load() async {
+    final session = widget.session;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final own = await ProfileService(widget.session).fetchOwn();
-      if (!mounted || _changedSession) return;
+      final own = await ProfileService(session).fetchOwn();
+      if (!mounted || !identical(session, widget.session) || _changedSession) {
+        return;
+      }
       _original = own;
       final values = ProfileInput.fromProfile(own).toCreateJson();
       for (final entry in _fields.entries) {
@@ -75,9 +99,11 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       }
       _contact = own.contactType;
     } on ApiException catch (e) {
-      if (mounted) _error = e.message;
+      if (mounted && identical(session, widget.session)) _error = e.message;
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && identical(session, widget.session)) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -122,6 +148,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
   }
 
   Future<void> _save() async {
+    final session = widget.session;
     if (_busy || _changedSession) return;
     setState(() => _errors = {});
     if (!_form.currentState!.validate()) return;
@@ -130,7 +157,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       _error = null;
     });
     try {
-      final service = ProfileService(widget.session);
+      final service = ProfileService(session);
       if (widget.edit) {
         await service.update(
           _original!,
@@ -141,17 +168,21 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       } else {
         await service.onboard(_input());
       }
-      if (!mounted || _changedSession) return;
+      if (!mounted || !identical(session, widget.session) || _changedSession) {
+        return;
+      }
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
-      if (mounted) {
+      if (mounted && identical(session, widget.session)) {
         setState(() {
           _error = e.message;
           _errors = e.fieldErrors;
         });
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && identical(session, widget.session)) {
+        setState(() => _busy = false);
+      }
     }
   }
 
