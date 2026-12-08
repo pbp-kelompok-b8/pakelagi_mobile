@@ -231,6 +231,130 @@ void main() {
     },
   );
 
+  test(
+    'PATCH gagal tidak menerapkan sebagian nama, email, atau kontak',
+    () async {
+      final session = ApiSession(
+        client: MockClient((r) async {
+          if (r.method == 'PATCH') {
+            expect(jsonDecode(r.body), {
+              'display_name': 'Baru',
+              'contact_value': 'baru',
+              'email': 'baru@example.com',
+            });
+            return http.Response(
+              jsonEncode({
+                'error': {
+                  'code': 'validation_error',
+                  'fields': {
+                    'email': ['Email tidak valid.'],
+                  },
+                },
+              }),
+              400,
+            );
+          }
+          return http.Response(jsonEncode(response()), 200);
+        }),
+      );
+      final service = ProfileService(session);
+      final own = await service.fetchOwn();
+      await expectLater(
+        service.update(
+          own,
+          const ProfileInput(
+            displayName: 'Baru',
+            contactType: 'instagram',
+            contactValue: 'baru',
+            phoneNumber: '+628123456789',
+            email: 'baru@example.com',
+          ),
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'status', 400)
+              .having((e) => e.code, 'kode', 'validation_error'),
+        ),
+      );
+      expect(session.displayName, 'Nina');
+      expect(session.profileComplete, isTrue);
+      expect(session.isModerator, isTrue);
+      expect(own.account.email, 'privat@example.com');
+      expect(own.contactValue, 'nina');
+      expect((await service.fetchOwn()).account.email, 'privat@example.com');
+    },
+  );
+
+  for (final payload in [
+    {'profile': <String, dynamic>{}, 'contact': null},
+    {
+      'profile': {'user_id': 42, 'display_name': 'Nina'},
+      'contact': {'value': 123},
+    },
+  ]) {
+    test('respons publik malformed aman: $payload', () async {
+      final session = ApiSession(
+        client: MockClient(
+          (_) async => http.Response(jsonEncode(payload), 200),
+        ),
+      );
+      session.updateProfileSummary(displayName: 'Pemilik');
+      await expectLater(
+        ProfileService(session).fetchPublic(42),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.code, 'kode', 'invalid_response')
+              .having(
+                (e) => e.message,
+                'pesan aman',
+                'Respons profil dari server tidak valid.',
+              ),
+        ),
+      );
+      expect(session.displayName, 'Pemilik');
+    });
+  }
+
+  test(
+    'remove avatar dan cover hanya PATCH profil, bukan hapus akun',
+    () async {
+      final calls = <http.Request>[];
+      final session = ApiSession(
+        client: MockClient((r) async {
+          calls.add(r);
+          if (r.url.path.endsWith('/auth/token/')) {
+            return http.Response(
+              '{"token":"abc","account":{"id":42,"username":"nina","email":"privat@example.com"},"profile_complete":true}',
+              200,
+            );
+          }
+          return http.Response(jsonEncode(response()), 200);
+        }),
+      );
+      await session.login('nina', 'sandi');
+      final service = ProfileService(session);
+      final own = await service.fetchOwn();
+      calls.clear();
+      await service.update(
+        own,
+        ProfileInput.fromProfile(own),
+        removeAvatar: true,
+        removeCover: true,
+      );
+      expect(calls, hasLength(1));
+      expect(calls.single.method, 'PATCH');
+      expect(calls.single.url.path, '/api/v1/profiles/me/');
+      expect(jsonDecode(calls.single.body), {
+        'remove_avatar': true,
+        'remove_cover': true,
+      });
+      expect(session.isLoggedIn, isTrue);
+      expect(session.token, 'abc');
+      expect(session.account!.id, 42);
+      expect(session.account!.email, 'privat@example.com');
+    },
+  );
+
   test('baca sendiri dan PATCH hanya field berubah, tanpa ID target', () async {
     final calls = <http.Request>[];
     final session = ApiSession(

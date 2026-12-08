@@ -24,6 +24,142 @@ Future<void> save(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'respons form sesi lama tidak mengisi ulang data setelah objek sesi diganti',
+    (tester) async {
+      final pending = Completer<http.Response>();
+      final first = ApiSession(client: MockClient((_) => pending.future));
+      final second = ApiSession(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'profile': {'user_id': 8, 'display_name': 'Akun baru'},
+              'account': {'username': 'baru', 'email': 'baru@example.com'},
+            }),
+            200,
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: ProfileFormPage(session: first, edit: true)),
+      );
+      await tester.pump();
+      await tester.pumpWidget(
+        MaterialApp(home: ProfileFormPage(session: second, edit: true)),
+      );
+      await tester.pumpAndSettle();
+      pending.complete(http.Response(jsonEncode(own()), 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Akun baru'), findsOneWidget);
+      expect(find.text('baru@example.com'), findsOneWidget);
+      expect(find.text('privat@example.com'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'penggantian objek sesi membersihkan email dan kontak form lama',
+    (tester) async {
+      final first = ApiSession(
+        client: MockClient((_) async => http.Response('{}', 200)),
+      );
+      final second = ApiSession(
+        client: MockClient((_) async => http.Response('{}', 200)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: ProfileFormPage(session: first)),
+      );
+      await tester.ensureVisible(find.byKey(const Key('contact_value')));
+      await tester.enterText(
+        find.byKey(const Key('contact_value')),
+        'kontak-rahasia',
+      );
+      await tester.ensureVisible(find.byKey(const Key('email')));
+      await tester.enterText(
+        find.byKey(const Key('email')),
+        'privat-lama@example.com',
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: ProfileFormPage(session: second)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('kontak-rahasia'), findsNothing);
+      expect(find.text('privat-lama@example.com'), findsNothing);
+      // Notifikasi sesi lama tidak boleh memengaruhi form sesi baru.
+      await tester.ensureVisible(find.byKey(const Key('display_name')));
+      await tester.enterText(
+        find.byKey(const Key('display_name')),
+        'Akun baru',
+      );
+      first.markSessionExpired();
+      await tester.pumpAndSettle();
+      expect(find.text('Akun baru'), findsOneWidget);
+      second.markSessionExpired();
+      await tester.pumpAndSettle();
+      expect(find.byType(TextFormField), findsNothing);
+    },
+  );
+
+  for (final edit in [false, true]) {
+    testWidgets(
+      'hapus profil tidak ditawarkan pada form edit=$edit dan tidak menghapus akun',
+      (tester) async {
+        final requests = <http.Request>[];
+        final session = ApiSession(
+          client: MockClient((request) async {
+            requests.add(request);
+            if (request.url.path.endsWith('/token/')) {
+              return http.Response(
+                '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":$edit}',
+                200,
+              );
+            }
+            return http.Response(jsonEncode(own()), 200);
+          }),
+        );
+        await session.login('nina', 'sandi');
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          ProfileFormPage(session: session, edit: edit),
+                    ),
+                  ),
+                  child: const Text('Buka profil'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Buka profil'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Simpan profil'));
+        expect(find.text('Hapus data profil'), findsNothing);
+        expect(find.text('Hapus akun'), findsNothing);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(session.isLoggedIn, isTrue);
+        expect(session.profileComplete, edit);
+        expect(
+          requests.where(
+            (r) =>
+                r.url.path.contains('/accounts/delete') || r.method == 'DELETE',
+          ),
+          isEmpty,
+        );
+        expect(
+          requests
+              .where((r) => r.url.path.contains('/profiles/'))
+              .map((r) => r.method),
+          edit ? ['GET'] : isEmpty,
+        );
+      },
+    );
+  }
+
+  testWidgets(
     'hapus gambar tetap dapat disimpan meski URL pengganti tidak valid',
     (tester) async {
       Map<String, dynamic>? payload;

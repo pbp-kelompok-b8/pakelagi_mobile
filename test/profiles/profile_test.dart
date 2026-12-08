@@ -62,6 +62,22 @@ void main() {
     expect(member.contact!.url, isNull);
   });
 
+  test('kontak publik tidak disimpulkan dari email akun atau field privat', () {
+    final public = PublicProfile.fromJson({
+      'profile': {
+        'user_id': 42,
+        'display_name': 'Nina',
+        'contact_type': 'email',
+        'contact_value': 'privat@example.com',
+        'phone_number': '+628123456789',
+      },
+      'account': {'username': 'nina', 'email': 'privat@example.com'},
+      'contact': null,
+    });
+    expect(public.contact, isNull);
+    expect(public.profile.displayName, 'Nina');
+  });
+
   test('profil sendiri memisahkan akun privat dan field profil opsional', () {
     final own = OwnProfile.fromJson({
       'profile': {'user_id': 42, 'display_name': 'Nina'},
