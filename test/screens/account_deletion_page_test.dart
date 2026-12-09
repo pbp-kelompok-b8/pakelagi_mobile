@@ -29,6 +29,105 @@ class PageAdapter implements AccountDeletionAdapter {
 }
 
 void main() {
+  testWidgets(
+    'uncertain production request clears private session even after page closes',
+    (tester) async {
+      final pending = Completer<http.Response>();
+      var deletes = 0;
+      final session = ApiSession(
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/token/')) {
+            return http.Response(
+              '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":true}',
+              200,
+            );
+          }
+          if (r.url.path.endsWith('/accounts/delete/')) {
+            deletes++;
+            return pending.future;
+          }
+          return http.Response('{"count":0}', 200);
+        }),
+      );
+      await session.login('nina', 'sandi');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AccountPage(session: session, onOpenJournal: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Hapus akun'));
+      await tester.tap(find.text('Hapus akun'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'nina');
+      await tester.enterText(find.byType(TextFormField).last, 'secret');
+      final submit = find.widgetWithText(
+        FilledButton,
+        'Hapus akun secara permanen',
+      );
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      pending.complete(http.Response('', 500));
+      await tester.pumpAndSettle();
+      expect(deletes, 1);
+      expect(session.token, isNull);
+      expect(session.account, isNull);
+      expect(find.text('Akun telah dihapus.'), findsNothing);
+    },
+  );
+
+  testWidgets('production token deletion clears state on 204 without logout', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    final session = ApiSession(
+      client: MockClient((r) async {
+        requests.add(r);
+        if (r.url.path.endsWith('/token/')) {
+          return http.Response(
+            '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":true}',
+            200,
+          );
+        }
+        return http.Response('', 204);
+      }),
+    );
+    await session.login('nina', 'sandi');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(session: session, onOpenJournal: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Hapus akun'));
+    await tester.tap(find.text('Hapus akun'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'nina');
+    await tester.enterText(find.byType(TextFormField).last, 'secret');
+    final submit = find.widgetWithText(
+      FilledButton,
+      'Hapus akun secara permanen',
+    );
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(session.token, isNull);
+    expect(session.account, isNull);
+    expect(
+      requests.where((r) => r.url.path.endsWith('/accounts/delete/')),
+      hasLength(1),
+    );
+    expect(requests.where((r) => r.url.path.endsWith('/logout/')), isEmpty);
+    expect(find.text('Akun telah dihapus.'), findsOneWidget);
+  });
+
   testWidgets('401 membuka Masuk tanpa feedback penghapusan berhasil', (
     tester,
   ) async {
@@ -294,15 +393,12 @@ void main() {
         const ApiException('unsafe secret', statusCode: 500),
       );
       await tester.pumpAndSettle();
-      expect(session.isLoggedIn, isTrue);
+      expect(session.isLoggedIn, isFalse);
+      expect(find.byType(EditableText), findsNothing);
       expect(
-        tester
-            .widget<EditableText>(find.byType(EditableText).last)
-            .controller
-            .text,
-        isEmpty,
+        find.widgetWithText(FilledButton, 'Hapus akun secara permanen'),
+        findsNothing,
       );
-      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
       expect(find.textContaining('Belum dapat memastikan'), findsOneWidget);
       await tester.ensureVisible(find.text('Masuk kembali'));
       await tester.tap(find.text('Masuk kembali'));
@@ -384,7 +480,7 @@ void main() {
         'Hapus akun secara permanen',
       );
       await tester.ensureVisible(submit);
-      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
       expect(requests, hasLength(1));
       expect(session.isLoggedIn, isTrue);
       await session.login('nina', 'sandi');

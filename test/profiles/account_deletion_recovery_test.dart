@@ -54,8 +54,9 @@ void main() {
             ? DeletionOutcome.uncertain
             : DeletionOutcome.rejected,
       );
-      expect(session.isLoggedIn, status != 401);
-      expect(adapter.clears, status == 401 ? 1 : 0);
+      final rejected = const [400, 403, 429].contains(status);
+      expect(session.isLoggedIn, rejected);
+      expect(adapter.clears, rejected ? 0 : 1);
     });
   }
   for (final status in [401, 500, null]) {

@@ -118,7 +118,7 @@ Setelah sukses, aplikasi membersihkan ringkasan/draf/model profil, menetapkan st
 
 Jika hasil request tidak pasti, aplikasi tidak mengulang DELETE otomatis dan tidak mengklaim sukses. Gunakan **Periksa status profil** untuk GET profil sendiri; `403 profile_incomplete` pada pemeriksaan ini menyinkronkan status belum lengkap. Ini tidak membuktikan transaksi DELETE sebelumnya berhasil.
 
-**Hapus akun** memakai endpoint terpisah, `POST /api/v1/accounts/delete/`, dengan konfirmasi username/password dan konsekuensi permanen lebih luas. Integrasi hapus profil ini tidak mengubah alur hapus akun. Website berbasis sesi tetap wajib CSRF untuk operasi hapus; Flutter memakai token, dan Flutter Web tetap memerlukan CORS yang sesuai.
+**Hapus akun** memakai endpoint terpisah, `POST /api/v1/accounts/delete/`, dengan konfirmasi username/password dan konsekuensi permanen lebih luas. Flutter kini memakai token `ApiSession` untuk hapus akun, tanpa cookie/CSRF atau endpoint token tambahan. Hanya respons `204` dianggap sukses: state lokal dibuang tanpa request logout tambahan. Error `400/403/429` mempertahankan sesi dengan pesan aman; `401` membersihkan autentikasi. Timeout/koneksi putus atau hasil server tidak pasti tidak diulang otomatis dan tidak dianggap sukses; cache privat serta sesi lokal ditinggalkan, lalu pengguna dapat masuk kembali untuk memeriksa akses (bukan bukti transaksi hapus berhasil). Konfirmasi username/password dibersihkan setelah request. Retensi/anonymisasi report dan catatan moderator §7.2 tidak diimplementasikan oleh integrasi Flutter ini. Website berbasis sesi tetap wajib CSRF untuk operasi hapus; Flutter memakai token, dan Flutter Web tetap memerlukan CORS yang sesuai.
 
 ### Endpoint DRF di PWS
 

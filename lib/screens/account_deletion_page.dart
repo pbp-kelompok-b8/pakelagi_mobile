@@ -4,7 +4,7 @@ import '../core/api_session.dart';
 import '../profiles/services/account_deletion_recovery.dart';
 import 'akun_guest_view.dart';
 
-/// Tetap nonaktif tanpa adapter sesi Django yang sah.
+/// Konfirmasi destruktif memakai token sesi API bersama.
 class AccountDeletionPage extends StatefulWidget {
   const AccountDeletionPage({super.key, required this.session, this.adapter});
   final ApiSession session;
@@ -15,6 +15,7 @@ class AccountDeletionPage extends StatefulWidget {
 
 class _AccountDeletionPageState extends State<AccountDeletionPage> {
   ApiSession get session => widget.session;
+  late final AccountDeletionAdapter _adapter;
   final _form = GlobalKey<FormState>();
   final _username = TextEditingController();
   final _password = TextEditingController();
@@ -29,6 +30,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
     super.initState();
     _revision = session.authenticationRevision;
     _adapterRevision = _revision;
+    _adapter = widget.adapter ?? TokenAccountDeletionAdapter(session);
     session.addListener(_changed);
   }
 
@@ -51,16 +53,16 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
     if (_adapterRevision != session.authenticationRevision ||
         _busy ||
         _uncertain ||
-        widget.adapter == null ||
         !_form.currentState!.validate()) {
       return;
     }
     setState(() => _busy = true);
     final result = await AccountDeletionRecovery(
       session: session,
-      adapter: widget.adapter!,
+      adapter: _adapter,
     ).submit(_username.text, _password.text);
     if (!mounted) return;
+    _username.clear();
     _password.clear();
     if (result == DeletionOutcome.deleted ||
         result == DeletionOutcome.expired) {
@@ -80,14 +82,17 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
 
   void _recover() {
     // Jangan hapus sesi pengganti dari layar yang sudah kedaluwarsa.
-    if (_adapterRevision != session.authenticationRevision) {
+    if (_adapterRevision != session.authenticationRevision &&
+        session.isLoggedIn) {
       Navigator.of(context).pop();
       return;
     }
-    AccountDeletionRecovery(
-      session: session,
-      adapter: widget.adapter!,
-    ).clearForLogin();
+    if (session.isLoggedIn) {
+      AccountDeletionRecovery(
+        session: session,
+        adapter: _adapter,
+      ).clearForLogin();
+    }
     Navigator.of(context).pushReplacement<void, void>(
       MaterialPageRoute(
         builder: (_) => Scaffold(
@@ -104,7 +109,19 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
     body: ListenableBuilder(
       listenable: session,
       builder: (context, _) => !session.isLoggedIn
-          ? const Center(child: Text('Silakan masuk terlebih dahulu.'))
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_message ?? 'Silakan masuk terlebih dahulu.'),
+                  if (_uncertain)
+                    TextButton(
+                      onPressed: _recover,
+                      child: const Text('Masuk kembali'),
+                    ),
+                ],
+              ),
+            )
           : SingleChildScrollView(
               key: ValueKey(session.authenticationRevision),
               padding: const EdgeInsets.all(20),
@@ -122,13 +139,15 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Ini berbeda dari hapus data profil. API akun saat ini menjamin '
-                      'penghapusan akun dan profil terkait serta pencabutan sesi aktif.',
+                      'Ini berbeda dari hapus data profil. Akun, email, profil, token login, '
+                      'listing, favorit terkait, dan guide yang Anda tulis dihapus permanen. '
+                      'Username dapat dipakai kembali oleh akun baru.',
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      'Penghapusan listing, favorit, dan guide serta anonimisasi report '
-                      'belum terintegrasi. Penghapusan file media eksternal tidak dijamin.',
+                      'Retensi anonim report dan catatan moderator belum terintegrasi; '
+                      'jangan mengandalkan laporan tetap tersedia setelah penghapusan. '
+                      'Penghapusan file media eksternal tidak dijamin.',
                     ),
                     const SizedBox(height: 24),
                     TextFormField(
@@ -161,20 +180,14 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                           : null,
                     ),
                     const SizedBox(height: 24),
-                    if (widget.adapter == null)
-                      const Text(
-                        'Penghapusan akun belum tersedia di aplikasi mobile. '
-                        'Tombol konfirmasi dinonaktifkan sampai integrasi API tersedia. '
-                        'Data yang diisi tidak dikirim.',
-                      ),
+
                     const SizedBox(height: 16),
                     FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.error,
                       ),
                       onPressed:
-                          widget.adapter == null ||
-                              _busy ||
+                          _busy ||
                               _uncertain ||
                               _adapterRevision != session.authenticationRevision
                           ? null

@@ -1,9 +1,23 @@
 import '../../core/api_session.dart';
+import 'account_deletion_service.dart';
 
-/// Adapter harus terikat pada akun, revision, dan origin sesi Django yang sama.
-/// deleteAccount selesai normal hanya setelah service menerima 204.
-/// clearLocalSession wajib sinkron, idempoten, dan menghapus cookie/CSRF lokal
-/// tanpa request jaringan. Jangan implementasikan memakai logout server.
+/// Transport produksi menggunakan token dari sesi bersama, tanpa cookie/CSRF.
+class TokenAccountDeletionAdapter implements AccountDeletionAdapter {
+  TokenAccountDeletionAdapter(this.session);
+  final ApiSession session;
+  @override
+  Future<void> deleteAccount(String username, String password) =>
+      AccountDeletionService(session: session)
+          .deleteAccount(username: username, password: password);
+  @override
+  void clearLocalSession() {
+    // Tidak ada state transport terpisah; koordinator membersihkan ApiSession.
+  }
+}
+
+/// Adapter terikat pada akun/revision sesi yang sama.
+/// deleteAccount selesai normal hanya setelah 204; clearLocalSession sinkron,
+/// idempoten dan tidak mengirim logout atau request jaringan.
 abstract interface class AccountDeletionAdapter {
   Future<void> deleteAccount(String username, String password);
   void clearLocalSession();
@@ -11,7 +25,7 @@ abstract interface class AccountDeletionAdapter {
 
 enum DeletionOutcome { deleted, expired, rejected, uncertain, stale }
 
-/// Tidak menyimpan username/password; adapter produksi belum tersedia.
+/// Tidak menyimpan username/password konfirmasi.
 class AccountDeletionRecovery {
   AccountDeletionRecovery({required this.session, required this.adapter});
   final ApiSession session;
@@ -29,6 +43,11 @@ class AccountDeletionRecovery {
     try {
       await adapter.deleteAccount(username, password);
     } on ApiException catch (error) {
+      if (error.statusCode == 401 &&
+          !session.isLoggedIn &&
+          session.sessionExpired) {
+        return DeletionOutcome.expired;
+      }
       if (revision != session.authenticationRevision) {
         return DeletionOutcome.stale;
       }
@@ -36,13 +55,17 @@ class AccountDeletionRecovery {
         clearForLogin();
         return DeletionOutcome.expired;
       }
-      return const [400, 403, 429].contains(error.statusCode)
-          ? DeletionOutcome.rejected
-          : DeletionOutcome.uncertain;
+      if (const [400, 403, 429].contains(error.statusCode)) {
+        return DeletionOutcome.rejected;
+      }
+      clearForLogin();
+      return DeletionOutcome.uncertain;
     } catch (_) {
-      return revision == session.authenticationRevision
-          ? DeletionOutcome.uncertain
-          : DeletionOutcome.stale;
+      if (revision != session.authenticationRevision) {
+        return DeletionOutcome.stale;
+      }
+      clearForLogin();
+      return DeletionOutcome.uncertain;
     }
     if (revision != session.authenticationRevision) {
       return DeletionOutcome.stale;
