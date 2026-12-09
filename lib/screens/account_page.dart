@@ -17,6 +17,7 @@ class AccountPage extends StatefulWidget {
     required this.onOpenJournal,
     this.onOpenListings,
     this.onOpenFavorites,
+    this.onOpenReports,
     this.deletionAdapter,
     this.onAccountDeleted,
   });
@@ -26,6 +27,9 @@ class AccountPage extends StatefulWidget {
   final VoidCallback onOpenJournal;
   final VoidCallback? onOpenListings;
   final VoidCallback? onOpenFavorites;
+
+  /// Membuka daftar laporan milik akun (modul Reports).
+  final VoidCallback? onOpenReports;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -368,7 +372,7 @@ class _AccountPageState extends State<AccountPage> {
                               for (final entry in {
                                 'Listing saya': widget.onOpenListings,
                                 'Favorit': widget.onOpenFavorites,
-                                'Laporan saya': null,
+                                'Laporan saya': widget.onOpenReports,
                                 'Draf jurnal': null,
                               }.entries)
                                 AccountMenuItem(

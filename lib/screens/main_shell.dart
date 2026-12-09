@@ -7,6 +7,7 @@ import '../listings/models/listing_filter.dart';
 import '../listings/screens/listing_catalog_page.dart';
 import '../listings/screens/my_listings_page.dart';
 import '../listings/services/listing_service.dart';
+import '../reports/screens/my_report_page.dart';
 import '../sustainable_guides/screens/jurnal_page.dart';
 import 'beranda_page.dart';
 import 'account_page.dart';
@@ -61,6 +62,15 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  void _openOwnReports() {
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MyReportsPage(session: _listings.session),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope<void>(
@@ -93,6 +103,7 @@ class _MainShellState extends State<MainShell> {
                     onOpenJournal: () => _select(_Tab.jurnal),
                     onOpenListings: () => _select(_Tab.jual),
                     onOpenFavorites: _openFavorites,
+                    onOpenReports: _openOwnReports,
                   ),
                 ),
               ],

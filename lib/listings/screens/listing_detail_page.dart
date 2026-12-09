@@ -15,6 +15,10 @@ import '../widgets/listing_login_sheet.dart';
 import '../widgets/listing_style.dart';
 import 'listing_form_page.dart';
 
+import '../../reports/models/report.dart';
+import '../../reports/screens/report_form_page.dart';
+import '../../reports/services/report_service.dart';
+
 /// Halaman detail listing. Mengembalikan `true` lewat `Navigator.pop` kalau
 /// listing diubah atau dihapus, supaya daftar sebelumnya bisa dimuat ulang.
 class ListingDetailPage extends StatefulWidget {
@@ -226,6 +230,25 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
       if (!mounted) return;
       setState(() => _busy = false);
       _toast(e.message);
+    }
+  }
+
+  Future<void> _report() async {
+    final listing = _listing;
+    if (listing == null || _busy) return;
+    final created = await Navigator.of(context).push<Report>(
+      MaterialPageRoute(
+        builder: (_) => ReportFormPage(
+          listingId: listing.id,
+          listingTitle: listing.title,
+          service: ReportService(session: widget.service.session),
+        ),
+      ),
+    );
+    if (created != null && mounted) {
+      _toast(
+        'Laporan berhasil dikirim. Terima kasih telah membantu menjaga komunitas.',
+      );
     }
   }
 
@@ -443,6 +466,20 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
         const _Heading('Penjual'),
         const SizedBox(height: 10),
         _sellerCard(listing.seller),
+        if (!listing.isOwner) ...[
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF9A2E22),
+              ),
+              onPressed: _report,
+              icon: const Icon(Icons.flag_outlined, size: 18),
+              label: const Text('Laporkan listing ini'),
+            ),
+          ),
+        ],
       ],
     );
   }
