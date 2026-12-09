@@ -6,6 +6,7 @@ import '../listings/screens/listing_catalog_page.dart';
 import '../listings/screens/my_listings_page.dart';
 import '../listings/services/listing_service.dart';
 import '../sustainable_guides/screens/jurnal_page.dart';
+import '../reports/screens/my_report_page.dart';
 import 'beranda_page.dart';
 
 enum _Tab { beranda, katalog, jual, jurnal, akun }
@@ -55,16 +56,22 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  void _openModule(String title, String description) {
+  // void _openModule(String title, String description) {
+  //   ScaffoldMessenger.of(context).removeCurrentSnackBar();
+  //   Navigator.of(context).push<void>(
+  //     MaterialPageRoute<void>(
+  //       builder: (_) => Scaffold(
+  //         appBar: AppBar(title: Text(title)),
+  //         body: _ModulePreview(description: description),
+  //       ),
+  //     ),
+  //   );
+  // }
+
+  void _openOwnReports() {
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: Text(title)),
-          body: _ModulePreview(description: description),
-        ),
-      ),
-    );
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute<void>(builder: (_) => MyReportsPage()));
   }
 
   @override
@@ -104,10 +111,7 @@ class _MainShellState extends State<MainShell> {
                     label: const Text('Favorit'),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => _openModule(
-                      'Laporan dan Moderasi',
-                      'Pelaporan listing dan status laporan akan tersedia di sini.',
-                    ),
+                    onPressed: _openOwnReports,
                     icon: const Icon(Icons.flag_outlined),
                     label: const Text('Laporan'),
                   ),
