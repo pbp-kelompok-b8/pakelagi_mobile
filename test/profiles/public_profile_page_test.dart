@@ -125,6 +125,7 @@ void main() {
       expect(find.text('Buka kontak'), safe ? findsOneWidget : findsNothing);
       if (safe) {
         await tester.ensureVisible(find.text('Buka kontak'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Buka kontak'));
         await tester.pumpAndSettle();
         expect(opened.toString(), url);

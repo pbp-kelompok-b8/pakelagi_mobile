@@ -137,26 +137,122 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   }
 
   Widget _image(String url, String label, IconData icon) {
+    final avatar = label == 'Foto profil';
+    final initials = _data!.profile.displayName
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .take(2)
+        .map((s) => s.characters.first)
+        .join()
+        .toUpperCase();
     final fallback = Semantics(
       label: '$label tidak tersedia',
-      child: Icon(icon, size: 48),
+      image: true,
+      excludeSemantics: true,
+      child: avatar && initials.isNotEmpty
+          ? Text(
+              initials,
+              style: const TextStyle(
+                fontFamily: 'Fraunces',
+                fontSize: 26,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFB04B25),
+              ),
+            )
+          : Icon(icon, color: const Color(0xFFB04B25)),
     );
-    return SizedBox(
-      height: 120,
+    return Container(
+      height: 96,
+      width: avatar ? 96 : double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: avatar ? const Color(0xFFF7DCCD) : const Color(0xFFF5F0E8),
+        borderRadius: BorderRadius.circular(avatar ? 999 : 14),
+      ),
       child: url.isEmpty
-          ? fallback
+          ? Center(child: fallback)
           : Image.network(
               url,
               fit: BoxFit.cover,
               semanticLabel: label,
-              errorBuilder: (_, _, _) => fallback,
+              errorBuilder: (_, _, _) => Center(child: fallback),
             ),
     );
   }
 
+  Widget _card(List<Widget> children) => Container(
+    margin: const EdgeInsets.only(bottom: 16),
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(28),
+      border: Border.all(color: const Color(0xFFECE5D9)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+
+  // Tampilan field mengikuti form pemilik, tetapi bukan input yang dapat diedit.
+  Widget _field(String label, String value, {int lines = 1}) => Padding(
+    padding: const EdgeInsets.only(bottom: 18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFF645C52),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          constraints: BoxConstraints(minHeight: lines == 1 ? 52 : 100),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFDDD4C5)),
+          ),
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: Color(0xFF1D1A16),
+              fontSize: 14,
+              height: 1.5,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Profil publik')),
+    backgroundColor: const Color(0xFFFBF8F3),
+    appBar: AppBar(
+      backgroundColor: const Color(0xFFFBF8F3),
+      surfaceTintColor: Colors.transparent,
+      centerTitle: true,
+      title: const Text(
+        'Profil publik',
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      ),
+      leadingWidth: 72,
+      leading: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: IconButton(
+          style: IconButton.styleFrom(backgroundColor: const Color(0xFFF5F0E8)),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          padding: EdgeInsets.zero,
+          icon: const Icon(Icons.arrow_back, size: 22),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+      ),
+    ),
     body: _loading
         ? const Center(child: CircularProgressIndicator())
         : _data == null
@@ -169,46 +265,113 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
               ],
             ),
           )
-        : ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              _image(
-                _data!.profile.coverUrl,
-                'Foto sampul',
-                Icons.landscape_outlined,
-              ),
-              _image(
-                _data!.profile.avatarUrl,
-                'Foto profil',
-                Icons.person_outline,
-              ),
-              Text(
-                _data!.profile.displayName,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              if (_data!.profile.bio.isNotEmpty) Text(_data!.profile.bio),
-              if (_data!.profile.city.isNotEmpty) Text(_data!.profile.city),
-              const SizedBox(height: 24),
-              const Text('Kontak penjual'),
-              if (_data!.contact == null)
-                const Text('Kontak tidak tersedia.')
-              else ...[
-                if (_data!.contact!.type != null)
-                  Text(switch (_data!.contact!.type) {
-                    'instagram' => 'Instagram',
-                    'email' => 'Email',
-                    _ => 'Lainnya',
-                  }),
-                if (_data!.contact!.value != null) Text(_data!.contact!.value!),
-                if (_data!.contact!.phoneNumber.isNotEmpty)
-                  Text(_data!.contact!.phoneNumber),
-                if (_contactUri != null)
-                  TextButton(
-                    onPressed: _openContact,
-                    child: const Text('Buka kontak'),
+        : SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        child: _image(
+                          _data!.profile.avatarUrl,
+                          'Foto profil',
+                          Icons.person_outline,
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      _card([
+                        _field('Nama tampilan', _data!.profile.displayName),
+                        if (_data!.profile.bio.isNotEmpty)
+                          _field(
+                            'Bio (opsional)',
+                            _data!.profile.bio,
+                            lines: 3,
+                          ),
+                        if (_data!.profile.city.isNotEmpty)
+                          _field('Kota umum', _data!.profile.city),
+                      ]),
+                      _card([
+                        const Text(
+                          'Foto sampul',
+                          style: TextStyle(
+                            color: Color(0xFF645C52),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _image(
+                          _data!.profile.coverUrl,
+                          'Foto sampul',
+                          Icons.landscape_outlined,
+                        ),
+                        const SizedBox(height: 18),
+                      ]),
+                      _card([
+                        const Text(
+                          'Kontak penjual',
+                          style: TextStyle(
+                            color: Color(0xFF1D1A16),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (_data!.contact == null)
+                          const Text(
+                            'Kontak tidak tersedia.',
+                            style: TextStyle(
+                              color: Color(0xFF645C52),
+                              height: 1.5,
+                            ),
+                          )
+                        else ...[
+                          if (_data!.contact!.type != null)
+                            _field(
+                              'Metode utama',
+                              switch (_data!.contact!.type) {
+                                'instagram' => 'Instagram',
+                                'email' => 'Email',
+                                _ => 'Lainnya',
+                              },
+                            ),
+                          if (_data!.contact!.value != null)
+                            _field(switch (_data!.contact!.type) {
+                              'instagram' => 'Akun Instagram',
+                              'email' => 'Email kontak penjual',
+                              _ => 'Nilai kontak',
+                            }, _data!.contact!.value!),
+                          if (_data!.contact!.phoneNumber.isNotEmpty)
+                            _field(
+                              'Nomor telepon (opsional)',
+                              _data!.contact!.phoneNumber,
+                            ),
+                          if (_contactUri != null)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                backgroundColor: const Color(0xFF1D1A16),
+                                minimumSize: const Size.fromHeight(52),
+                                shape: const StadiumBorder(),
+                                textStyle: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              onPressed: _openContact,
+                              child: const Text('Buka kontak'),
+                            ),
+                        ],
+                        const SizedBox(height: 18),
+                      ]),
+                    ],
                   ),
-              ],
-            ],
+                ),
+              ),
+            ),
           ),
   );
 }
