@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../account/login_page.dart';
 import '../../core/api_session.dart';
 import '../models/guide.dart';
 import '../services/guide_api.dart';
@@ -39,12 +40,12 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
   late final GuideApi _api;
 
   // `Future<MySubmissionsResponse>?` dibuat nullable (`?`) karena kalau user
-  // belum login, kita tidak perlu langsung menembak API.
+  // belum login, halaman tidak langsung menembak API.
   Future<MySubmissionsResponse>? _submissionsFuture;
 
   // `Set<int>` menyimpan ID draf yang sedang dalam proses penghapusan.
-  // Kita pakai Set (bukan bool tunggal) agar jika ada banyak kartu,
-  // hanya tombol Hapus di kartu yang diklik saja yang berubah jadi loading.
+  // Dipakai per-ID (bukan bool tunggal) agar hanya tombol Hapus pada kartu
+  // yang diklik saja yang menampilkan indikator loading.
   final Set<int> _deletingIds = {};
 
   @override
@@ -65,7 +66,7 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
 
   @override
   void dispose() {
-    // WAJIB lepas listener saat halaman ditutup agar tidak terjadi memory leak.
+    // Lepas listener saat halaman ditutup agar tidak terjadi memory leak.
     _session.removeListener(_onSessionChanged);
     super.dispose();
   }
@@ -94,13 +95,29 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
     } catch (_) {}
   }
 
-  // Membuka dialog login sementara agar kamu bisa menguji endpoint API
-  // sambil menunggu halaman Akun/Login dari temanmu selesai.
-  Future<void> _openQuickLogin() async {
-    // `showDialog<bool>` menunggu sampai dialog ditutup via `Navigator.pop`.
-    final loggedIn = await showDialog<bool>(
-      context: context,
-      builder: (_) => _QuickLoginDialog(session: _session),
+  // Mengarahkan ke `LoginPage` dari modul `account`.
+  // Setelah login berhasil, daftar draf otomatis dimuat ulang melalui listener `_session`.
+  Future<void> _openLogin() async {
+    final loggedIn = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (loginContext) => LoginPage(
+          session: _session,
+          onLoggedIn: () => Navigator.pop(loginContext, true),
+          onRegister: () {
+            Navigator.pop(loginContext, false);
+            if (!mounted) return;
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text('Silakan daftar akun lewat tab Akun.'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          },
+        ),
+      ),
     );
     if (!mounted || loggedIn != true) return;
 
@@ -114,12 +131,10 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
           behavior: SnackBarBehavior.floating,
         ),
       );
-    // Data akan otomatis termuat karena `_session.login()` memanggil `notifyListeners()`.
   }
 
-  // Placeholder navigasi ke Halaman 21 (Tulis / Ubah Draf).
-  // Parameter `draft` opsional: null = buat draf baru, ada isi = mode ubah draf.
   // Membuka Halaman 21 (Tulis atau Ubah Draf) dan menunggu hasilnya.
+  // Parameter `draft` opsional: null = buat draf baru, ada isi = mode ubah draf.
   Future<void> _openForm({Guide? draft}) async {
     // `Navigator.push<bool>` mengembalikan `true` jika form berhasil disubmit.
     final saved = await Navigator.push<bool>(
@@ -228,7 +243,11 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => GuideDetailPage(guide: guide, api: _api),
+        builder: (_) => GuideDetailPage(
+          guide: guide,
+          api: _api,
+          session: _session,
+        ),
       ),
     );
   }
@@ -282,7 +301,7 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
           onTap: () {
             // Kalau belum login, arahkan ke login dulu; kalau sudah, buka form
             if (!_session.isLoggedIn) {
-              _openQuickLogin();
+              _openLogin();
             } else {
               _openForm();
             }
@@ -334,8 +353,10 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
 
           if (snapshot.hasError) {
             final err = snapshot.error;
+            // Bedakan 403 akibat sesi tidak valid dengan 403 karena profil belum lengkap.
             final isUnauthorized =
                 err is ApiException &&
+                !err.isProfileIncomplete &&
                 (err.statusCode == 401 || err.statusCode == 403);
             final message = err is ApiException
                 ? err.message
@@ -774,7 +795,7 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               shape: const StadiumBorder(),
             ),
-            onPressed: _openQuickLogin,
+            onPressed: _openLogin,
             child: const Text(
               'Masuk ke akun',
               style: TextStyle(fontWeight: FontWeight.w600),
@@ -804,7 +825,7 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
               backgroundColor: _ink,
               foregroundColor: Colors.white,
             ),
-            onPressed: showLoginButton ? _openQuickLogin : _reload,
+            onPressed: showLoginButton ? _openLogin : _reload,
             icon: Icon(
               showLoginButton ? Icons.login_rounded : Icons.refresh_rounded,
               size: 18,
@@ -851,143 +872,4 @@ class _DraftStatusStyle {
   final Color bgColor;
   final Color textColor;
   final IconData icon;
-}
-
-/// Dialog login ringan yang langsung terhubung ke `ApiSession.login(...)`.
-/// Nanti ketika halaman Akun dari temanmu sudah jadi, tombol login bisa
-/// diarahkan ke halaman tersebut tanpa perlu mengubah logika draf di atas.
-class _QuickLoginDialog extends StatefulWidget {
-  const _QuickLoginDialog({required this.session});
-
-  final ApiSession session;
-
-  @override
-  State<_QuickLoginDialog> createState() => _QuickLoginDialogState();
-}
-
-class _QuickLoginDialogState extends State<_QuickLoginDialog> {
-  final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController();
-  final _passwordController = TextEditingController();
-
-  bool _isSubmitting = false;
-  String? _errorMessage;
-
-  @override
-  void dispose() {
-    // Setiap `TextEditingController` wajib di-dispose saat widget hancur.
-    _usernameController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    // `.validate()` menjalankan seluruh fungsi `validator` di dalam `Form`.
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      _isSubmitting = true;
-      _errorMessage = null;
-    });
-
-    try {
-      await widget.session.login(
-        _usernameController.text.trim(),
-        _passwordController.text,
-      );
-      if (!mounted) return;
-      // Tutup dialog sambil mengembalikan `true` (tanda login berhasil).
-      Navigator.pop(context, true);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _errorMessage = e.message);
-    } finally {
-      if (mounted) setState(() => _isSubmitting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: const Text(
-        'Masuk ke Pakelagi',
-        style: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: _ink,
-        ),
-      ),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: _usernameController,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: 'Username',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              validator: (value) =>
-                  (value == null || value.trim().isEmpty)
-                      ? 'Username wajib diisi.'
-                      : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _passwordController,
-              obscureText: true, // Sembunyikan karakter password dengan titik
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: 'Password',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              validator: (value) =>
-                  (value == null || value.isEmpty)
-                      ? 'Password wajib diisi.'
-                      : null,
-            ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _errorMessage!,
-                style: const TextStyle(fontSize: 12, color: _dangerText),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _isSubmitting ? null : () => Navigator.pop(context, false),
-          child: const Text('Batal', style: TextStyle(color: _muted)),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: _ink,
-            foregroundColor: Colors.white,
-          ),
-          onPressed: _isSubmitting ? null : _submit,
-          child: _isSubmitting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Text('Masuk'),
-        ),
-      ],
-    );
-  }
 }
