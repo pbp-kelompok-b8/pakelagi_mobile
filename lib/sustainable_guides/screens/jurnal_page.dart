@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../account/login_page.dart';
+import '../../account/register_page.dart';
 import '../../core/api_session.dart';
 import '../models/guide.dart';
 import '../services/guide_api.dart';
@@ -120,7 +121,8 @@ class _JurnalPageState extends State<JurnalPage> {
   }
 
   /// Membuka halaman draf pengguna. Jika sesi belum login, arahkan terlebih
-  /// dahulu ke `LoginPage` lalu lanjut ke `MyDraftsPage` setelah autentikasi sukses.
+  /// dahulu ke `LoginPage` (dengan opsi pindah ke `RegisterPage`) lalu lanjut
+  /// ke `MyDraftsPage` setelah autentikasi sukses.
   Future<void> _openDrafts() async {
     if (!_session.isLoggedIn) {
       final loggedIn = await Navigator.push<bool>(
@@ -129,17 +131,20 @@ class _JurnalPageState extends State<JurnalPage> {
           builder: (loginContext) => LoginPage(
             session: _session,
             onLoggedIn: () => Navigator.pop(loginContext, true),
-            onRegister: () {
-              Navigator.pop(loginContext, false);
-              if (!mounted) return;
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  const SnackBar(
-                    content: Text('Silakan daftar akun lewat tab Akun.'),
-                    behavior: SnackBarBehavior.floating,
+            onRegister: () async {
+              final registered = await Navigator.push<bool>(
+                loginContext,
+                MaterialPageRoute(
+                  builder: (registerContext) => RegisterPage(
+                    session: _session,
+                    onRegistered: () => Navigator.pop(registerContext, true),
+                    onLogin: () => Navigator.pop(registerContext, false),
                   ),
-                );
+                ),
+              );
+              if (loginContext.mounted && registered == true) {
+                Navigator.pop(loginContext, true);
+              }
             },
           ),
         ),

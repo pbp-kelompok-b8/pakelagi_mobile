@@ -368,7 +368,8 @@ class _GuideFormPageState extends State<GuideFormPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _fieldLabel('Ringkasan'),
+            Expanded(child: _fieldLabel('Ringkasan')),
+            const SizedBox(width: 8),
             Text(
               '${_ringkasanController.text.length} / 300',
               style: const TextStyle(fontSize: 12, color: _tertiary),
@@ -408,7 +409,8 @@ class _GuideFormPageState extends State<GuideFormPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _fieldLabel('Isi panduan (Markdown)'),
+            Expanded(child: _fieldLabel('Isi panduan (Markdown)')),
+            const SizedBox(width: 8),
             Text(
               '${_formatThousands(_kontenController.text.length)} karakter',
               style: const TextStyle(fontSize: 12, color: _tertiary),
@@ -523,13 +525,16 @@ class _GuideFormPageState extends State<GuideFormPage> {
                         size: 18,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        _isEditMode
-                            ? 'Simpan perubahan'
-                            : 'Kirim untuk ditinjau',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                      Flexible(
+                        child: Text(
+                          _isEditMode
+                              ? 'Simpan perubahan'
+                              : 'Kirim untuk ditinjau',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],

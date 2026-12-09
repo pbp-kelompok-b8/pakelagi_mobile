@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../account/login_page.dart';
+import '../../account/register_page.dart';
 import '../../core/api_session.dart';
 import '../models/guide.dart';
 import '../services/guide_api.dart';
@@ -95,8 +96,8 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
     } catch (_) {}
   }
 
-  // Mengarahkan ke `LoginPage` dari modul `account`.
-  // Setelah login berhasil, daftar draf otomatis dimuat ulang melalui listener `_session`.
+  // Mengarahkan ke `LoginPage` (dengan opsi pindah ke `RegisterPage`) dari modul `account`.
+  // Setelah autentikasi berhasil, daftar draf otomatis dimuat ulang melalui listener `_session`.
   Future<void> _openLogin() async {
     final loggedIn = await Navigator.push<bool>(
       context,
@@ -104,17 +105,20 @@ class _MyDraftsPageState extends State<MyDraftsPage> {
         builder: (loginContext) => LoginPage(
           session: _session,
           onLoggedIn: () => Navigator.pop(loginContext, true),
-          onRegister: () {
-            Navigator.pop(loginContext, false);
-            if (!mounted) return;
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                const SnackBar(
-                  content: Text('Silakan daftar akun lewat tab Akun.'),
-                  behavior: SnackBarBehavior.floating,
+          onRegister: () async {
+            final registered = await Navigator.push<bool>(
+              loginContext,
+              MaterialPageRoute(
+                builder: (registerContext) => RegisterPage(
+                  session: _session,
+                  onRegistered: () => Navigator.pop(registerContext, true),
+                  onLogin: () => Navigator.pop(registerContext, false),
                 ),
-              );
+              ),
+            );
+            if (loginContext.mounted && registered == true) {
+              Navigator.pop(loginContext, true);
+            }
           },
         ),
       ),
