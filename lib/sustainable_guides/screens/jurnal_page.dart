@@ -318,7 +318,7 @@ class _JurnalPageState extends State<JurnalPage> {
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 20),
               child: Text(
-                'Pilihan editor',
+                'Baru Terbit',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
