@@ -69,7 +69,7 @@ Profil member terhubung satu-ke-satu dengan akun Django. Cakupannya onboarding, 
 
 **Navigasi Flutter:** tab **Akun**. Fitur yang tersedia: masuk dan daftar akun (token DRF), onboarding dan edit profil, profil publik penjual, serta hapus profil dan hapus akun. Semuanya terhubung ke `auth/`, `profiles/`, dan `accounts/delete/`. Menu Akun juga membuka Listing saya, Favorit, Laporan saya, dan Draf jurnal.
 
-AI Disclosure modul ini: [`docs/feat/profile/Spesification-Django/AI-disclosure.md`](docs/feat/profile/Spesification-Django/AI-disclosure.md).
+AI Disclosure modul ini: [`docs/feat/profile/AI Disclosure/AI-disclosure.md`](docs/feat/profile/AI%20Disclosure/AI-disclosure.md) (termasuk transkrip sesi). Versi ringkas Django: [`docs/feat/profile/Spesification-Django/AI-disclosure.md`](docs/feat/profile/Spesification-Django/AI-disclosure.md).
 
 ### 3. Saved Favorites — David Liman (`2506601956`)
 
@@ -96,6 +96,8 @@ AI Disclosure modul ini: [`docs/feat/guides/AI-disclosure.md`](docs/feat/guides/
 Pelaporan listing oleh member dan peninjauan laporan oleh moderator.
 
 **Navigasi Flutter:** tombol **Laporkan listing ini** di detail listing membuat laporan. **Akun → Laporan saya** menampilkan laporan sendiri dan bisa mengubah atau menghapus yang masih terbuka. Moderator meninjau laporan dan mengubah statusnya. Semuanya lewat `/api/v1/reports/`.
+
+AI Disclosure modul ini: [`docs/feat/reports/AI-disclosure.md`](docs/feat/reports/AI-disclosure.md).
 
 ---
 
@@ -250,10 +252,10 @@ Rilis resmi dibuat otomatis oleh GitHub Actions ([`.github/workflows/release-apk
 | Modul | Aplikasi mobile (repo ini) | Situs web dan API (repo `pakelagi`) |
 |---|---|---|
 | Clothing Listings | [`docs/feat/listings/AI-disclosure.md`](docs/feat/listings/AI-disclosure.md) | [Spesifikasi listings §14](https://github.com/pbp-kelompok-b8/pakelagi/blob/main/docs/feat/listings/listings-specification.md#14-ai-disclosure) |
-| User Profiles | [`docs/feat/profile/Spesification-Django/AI-disclosure.md`](docs/feat/profile/Spesification-Django/AI-disclosure.md) | [`docs/feat/profile/AI-disclosure.md`](https://github.com/pbp-kelompok-b8/pakelagi/blob/main/docs/feat/profile/AI-disclosure.md) |
+| User Profiles | [`docs/feat/profile/AI Disclosure/AI-disclosure.md`](docs/feat/profile/AI%20Disclosure/AI-disclosure.md) · [ringkas](docs/feat/profile/Spesification-Django/AI-disclosure.md) | [`docs/feat/profile/AI-disclosure.md`](https://github.com/pbp-kelompok-b8/pakelagi/blob/main/docs/feat/profile/AI-disclosure.md) |
 | Saved Favorites | [`docs/feat/favorites/AI-disclosure.md`](docs/feat/favorites/AI-disclosure.md) | [Implementasi favorites](https://github.com/pbp-kelompok-b8/pakelagi/blob/main/docs/feat/favorites/implementation.md#ai-disclosure) · [Halaman kategori](https://github.com/pbp-kelompok-b8/pakelagi/blob/main/docs/feat/category/verification.md#ai-disclosure) |
 | Sustainable Guides | [`docs/feat/guides/AI-disclosure.md`](docs/feat/guides/AI-disclosure.md) | Belum tersedia |
-| Reports & Moderation | Belum tersedia | Belum tersedia |
+| Reports & Moderation | [`docs/feat/reports/AI-disclosure.md`](docs/feat/reports/AI-disclosure.md) | Belum tersedia |
 
 ---
 
