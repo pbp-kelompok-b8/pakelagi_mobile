@@ -367,6 +367,28 @@ class FakeListingApi {
         },
       ]);
     }
+    if (path == '/api/v1/profiles/1/') {
+      // Kontak hanya untuk akun yang login (aturan modul Profil).
+      final loggedIn = request.headers['Authorization'] != null;
+      return _json({
+        'profile': {
+          'user_id': 1,
+          'display_name': 'Nina Arum',
+          'bio': 'Lemari kecil berisi linen dan wol.',
+          'city': 'Kota Bandung, Jawa Barat',
+          'avatar_url': '',
+          'cover_url': '',
+        },
+        'contact': loggedIn
+            ? {
+                'type': 'instagram',
+                'value': '@nina.lemari',
+                'url': 'https://instagram.com/nina.lemari',
+                'phone_number': null,
+              }
+            : null,
+      });
+    }
     final storefront = RegExp(r'^/api/v1/listings/sellers/(\d+)/$')
         .firstMatch(path);
     if (storefront != null) {
