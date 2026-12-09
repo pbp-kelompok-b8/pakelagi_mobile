@@ -79,6 +79,8 @@ Member dapat menyimpan listing yang memenuhi syarat, melihat daftar privat, meng
 - **Catatan pribadi:** bottom sheet dengan penghitung 0–1.000 karakter, simpan (`PATCH`), dan hapus dari favorit (`DELETE`).
 - **Tombol hati:** di kartu Beranda, kartu Katalog, dan detail listing. Tamu diminta masuk dulu, lalu aksi dilanjutkan. Status hati sama di semua layar karena memakai satu `FavoritesStore`. Detail hanya menampilkan hati untuk listing orang lain yang masih `Available` (atau yang sudah difavoritkan, supaya bisa dihapus).
 
+AI Disclosure modul ini: [`docs/feat/favorites/AI-disclosure.md`](docs/feat/favorites/AI-disclosure.md).
+
 ### 4. Sustainable Guides — Muhammad Raihan Al Qadri Kusumaputra (`2506602334`)
 
 Panduan mengenai perawatan, perbaikan, penggunaan ulang, dan *slow fashion*. Member dapat mengirim draf; moderator meninjau dan mengatur publikasinya.
@@ -236,6 +238,18 @@ Rilis resmi dibuat otomatis oleh GitHub Actions ([`.github/workflows/release-apk
 - Modul favorit: `lib/favorites/` (`models/favorite.dart`, `services/favorite_service.dart`, `favorites_store.dart`, `screens/favorites_page.dart`, `widgets/`). Test ada di `test/favorites/` dan memakai backend palsu.
 - Beranda (`lib/screens/beranda_page.dart`) mengambil listing dari API lewat `ListingService` dan memakai tombol hati modul favorit; notifikasi dan kartu jurnal di dalamnya masih lokal. Modul lain: akun dan profil di `lib/account/` dan `lib/profiles/`, panduan di `lib/sustainable_guides/`, laporan di `lib/reports/`.
 - Asset gambar dan font aplikasi berada di direktori `assets/`.
+
+---
+
+## AI Disclosure
+
+| Modul | Dokumen |
+|---|---|
+| Clothing Listings | [`docs/feat/listings/AI-disclosure.md`](docs/feat/listings/AI-disclosure.md) |
+| User Profiles | [`docs/feat/profile/Spesification-Django/AI-disclosure.md`](docs/feat/profile/Spesification-Django/AI-disclosure.md) |
+| Saved Favorites | [`docs/feat/favorites/AI-disclosure.md`](docs/feat/favorites/AI-disclosure.md) |
+| Sustainable Guides | [`docs/feat/guides/AI-disclosure.md`](docs/feat/guides/AI-disclosure.md) |
+| Reports & Moderation | Belum tersedia |
 
 ---
 
