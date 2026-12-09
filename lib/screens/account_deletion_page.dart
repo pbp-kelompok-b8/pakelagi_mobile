@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_session.dart';
 import '../profiles/services/account_deletion_recovery.dart';
 import 'akun_guest_view.dart';
+import '../profiles/widgets/deletion_page_layout.dart';
 
 /// Konfirmasi destruktif memakai token sesi API bersama.
 class AccountDeletionPage extends StatefulWidget {
@@ -104,9 +105,11 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Hapus akun')),
-    body: ListenableBuilder(
+  Widget build(BuildContext context) => DeletionPageLayout(
+    title: 'Hapus akun',
+    icon: Icons.warning_amber_rounded,
+    subtitle: 'Tinjau dampaknya sebelum menghapus akun secara permanen.',
+    child: ListenableBuilder(
       listenable: session,
       builder: (context, _) => !session.isLoggedIn
           ? Center(
@@ -183,9 +186,6 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
 
                     const SizedBox(height: 16),
                     FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.error,
-                      ),
                       onPressed:
                           _busy ||
                               _uncertain ||

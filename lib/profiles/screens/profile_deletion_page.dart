@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
 import '../services/profile_service.dart';
+import '../widgets/deletion_page_layout.dart';
 
 /// Konfirmasi penghapusan biodata, bukan penghapusan akun.
 class ProfileDeletionPage extends StatefulWidget {
@@ -88,9 +89,11 @@ class _ProfileDeletionPageState extends State<ProfileDeletionPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Hapus profil')),
-    body: _changedSession
+  Widget build(BuildContext context) => DeletionPageLayout(
+    title: 'Hapus profil',
+    icon: Icons.person_remove_outlined,
+    subtitle: 'Kelola profil Anda. Akun tetap dapat digunakan.',
+    child: _changedSession
         ? Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -118,7 +121,16 @@ class _ProfileDeletionPageState extends State<ProfileDeletionPage> {
               const SizedBox(height: 16),
               const Text('File eksternal dari tautan foto tidak dihapus.'),
               const SizedBox(height: 24),
-              if (_error != null) Text(_error!),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Semantics(liveRegion: true, child: Text(_error!)),
+                ),
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 16),
+                  child: LinearProgressIndicator(),
+                ),
               FilledButton(
                 onPressed: _busy ? null : (_uncertain ? _checkStatus : _delete),
                 child: Text(
