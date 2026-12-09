@@ -78,7 +78,7 @@ class ReportService {
   }
 
   /// Aksi moderator: ubah status (`Open`/`Reviewing`/`Resolved`/`Rejected`)
-  /// dan/atau catatan moderasi privat (`PATCH /api/v1/reports/<uuid>/`).
+  /// dan/atau catatan moderasi privat (`PATCH /api/v1/moderation/reports/<uuid>/`).
   Future<Report> moderateReport({
     required String reportId,
     required String status,
@@ -90,7 +90,7 @@ class ReportService {
     }
     final decoded = await session.sendJson(
       'PATCH',
-      'reports/$reportId/',
+      'moderation/reports/$reportId/',
       body: body,
     );
     return Report.fromJson(Map<String, dynamic>.from(decoded as Map));
