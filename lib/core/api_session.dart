@@ -187,6 +187,18 @@ class ApiSession extends ChangeNotifier {
   final String baseUrl;
   String? _token;
   int _authenticationRevision = 0;
+  int _profileRevision = 0;
+
+  /// Bertambah ketika data profil dihapus; respons profil lama harus diabaikan.
+  int get profileRevision => _profileRevision;
+
+  /// Hapus ringkasan profil tanpa mengubah identitas atau token akun.
+  void clearProfileSummary() {
+    _profileRevision++;
+    _displayName = '';
+    _profileComplete = false;
+    notifyListeners();
+  }
 
   /// Berubah setiap autentikasi atau penghapusan sesi, termasuk akun yang sama.
   int get authenticationRevision => _authenticationRevision;
@@ -244,14 +256,41 @@ class ApiSession extends ChangeNotifier {
 
   /// GET ke `/api/v1/<path>` dan kembalikan JSON yang sudah di-decode.
   Future<dynamic> getJson(String path, {Map<String, dynamic>? query}) async {
+    final profileRevision = _profileRevision;
     final response = await _send('GET', apiUri(path, query));
-    return _decode(response);
+    return _decode(
+      response,
+      updateProfileIncomplete: profileRevision == _profileRevision,
+    );
   }
 
   /// POST/PATCH/PUT/DELETE ke `/api/v1/<path>`. Body dikirim sebagai JSON.
-  Future<dynamic> sendJson(String method, String path, {Object? body}) async {
+  Future<dynamic> sendJson(
+    String method,
+    String path, {
+    Object? body,
+    int? expectedStatusCode,
+    bool updateProfileIncomplete = true,
+  }) async {
+    final profileRevision = _profileRevision;
     final response = await _send(method, apiUri(path), body: body);
-    return _decode(response, expireSession: path != 'auth/token/');
+    if (expectedStatusCode != null &&
+        response.statusCode >= 200 &&
+        response.statusCode < 300 &&
+        response.statusCode != expectedStatusCode) {
+      throw ApiException(
+        'Respons server tidak sesuai dengan tindakan yang diminta.',
+        statusCode: response.statusCode,
+        code: 'invalid_response',
+      );
+    }
+    final data = _decode(
+      response,
+      expireSession: path != 'auth/token/',
+      updateProfileIncomplete:
+          updateProfileIncomplete && profileRevision == _profileRevision,
+    );
+    return data;
   }
 
   Future<SessionAccount> register(
@@ -417,7 +456,11 @@ class ApiSession extends ChangeNotifier {
     }
   }
 
-  dynamic _decode(http.Response response, {bool expireSession = true}) {
+  dynamic _decode(
+    http.Response response, {
+    bool expireSession = true,
+    bool updateProfileIncomplete = true,
+  }) {
     final status = response.statusCode;
     if (status < 200 || status >= 300) {
       final error = ApiException.fromResponse(response);
@@ -429,7 +472,7 @@ class ApiSession extends ChangeNotifier {
                     'session_expired',
                   }.contains(error.code)))) {
         markSessionExpired(expired: isLoggedIn || _sessionExpired);
-      } else if (error.isProfileIncomplete) {
+      } else if (updateProfileIncomplete && error.isProfileIncomplete) {
         setProfileComplete(false);
       }
       throw error;

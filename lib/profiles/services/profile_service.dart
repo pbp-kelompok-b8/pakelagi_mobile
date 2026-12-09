@@ -7,10 +7,41 @@ class ProfileService {
     : session = session ?? ApiSession.instance;
   final ApiSession session;
 
+  /// Hanya 204 mengonfirmasi penghapusan; tidak pernah mengulang DELETE.
+  Future<void> deleteOwn() async {
+    final revision = session.authenticationRevision;
+    final profileRevision = session.profileRevision;
+    await session.sendJson(
+      'DELETE',
+      'profiles/me/',
+      expectedStatusCode: 204,
+      updateProfileIncomplete: false,
+    );
+    _checkRevision(revision, profileRevision);
+    session.clearProfileSummary();
+  }
+
+  /// Verifikasi aman setelah hasil DELETE tidak pasti. Tidak mengulang DELETE.
+  /// `true` berarti server mengonfirmasi profil belum lengkap/telah dihapus.
+  Future<bool> checkDeletionStatus() async {
+    final revision = session.authenticationRevision;
+    final profileRevision = session.profileRevision;
+    try {
+      await fetchOwn();
+      return false;
+    } on ApiException catch (error) {
+      if (!error.isProfileIncomplete) rethrow;
+      _checkRevision(revision, profileRevision);
+      session.clearProfileSummary();
+      return true;
+    }
+  }
+
   Future<PublicProfile> fetchPublic(int userId) async {
     final revision = session.authenticationRevision;
+    final profileRevision = session.profileRevision;
     final data = await session.getJson('profiles/$userId/');
-    _checkRevision(revision);
+    _checkRevision(revision, profileRevision);
     try {
       return PublicProfile.fromJson(Map<String, dynamic>.from(data as Map));
     } on TypeError {
@@ -28,7 +59,12 @@ class ProfileService {
 
   Future<OwnProfile> fetchOwn() async {
     final revision = session.authenticationRevision;
-    return _own(await session.getJson('profiles/me/'), revision);
+    final profileRevision = session.profileRevision;
+    return _own(
+      await session.getJson('profiles/me/'),
+      revision,
+      profileRevision,
+    );
   }
 
   Future<OwnProfile> update(
@@ -38,6 +74,7 @@ class ProfileService {
     bool removeCover = false,
   }) async {
     final revision = session.authenticationRevision;
+    final profileRevision = session.profileRevision;
     final data = await session.sendJson(
       'PATCH',
       'profiles/me/',
@@ -47,20 +84,28 @@ class ProfileService {
         removeCover: removeCover,
       ),
     );
-    return _own(data, revision);
+    return _own(data, revision, profileRevision);
   }
 
   Future<OwnProfile> onboard(ProfileInput input) async {
     final revision = session.authenticationRevision;
+    final profileRevision = session.profileRevision;
     final data = await session.sendJson(
       'POST',
       'profiles/',
       body: input.toCreateJson(),
     );
-    return _own(data, revision);
+    return _own(data, revision, profileRevision);
   }
 
-  void _checkRevision(int revision) {
+  void _checkRevision(int revision, int profileRevision) {
+    if (session.profileRevision != profileRevision) {
+      throw const ApiException(
+        'Profil telah berubah. Muat ulang profil.',
+        statusCode: 409,
+        code: 'stale_profile',
+      );
+    }
     if (session.authenticationRevision != revision) {
       throw const ApiException(
         'Sesi telah berubah. Muat ulang profil.',
@@ -70,8 +115,8 @@ class ProfileService {
     }
   }
 
-  OwnProfile _own(dynamic data, int revision) {
-    _checkRevision(revision);
+  OwnProfile _own(dynamic data, int revision, int profileRevision) {
+    _checkRevision(revision, profileRevision);
     try {
       final own = OwnProfile.fromJson(Map<String, dynamic>.from(data as Map));
       session.updateProfileSummary(

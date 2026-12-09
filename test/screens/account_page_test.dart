@@ -8,6 +8,103 @@ import 'package:pakelagi_mobile/core/api_session.dart';
 import 'package:pakelagi_mobile/screens/account_page.dart';
 
 void main() {
+  testWidgets('hapus profil kembali ke akun belum Member tanpa logout', (
+    tester,
+  ) async {
+    var deletes = 0;
+    var logouts = 0;
+    final session = ApiSession(
+      client: MockClient((r) async {
+        if (r.url.path.endsWith('/token/')) {
+          return http.Response(
+            '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":true}',
+            200,
+          );
+        }
+        if (r.url.path.endsWith('/logout/')) {
+          logouts++;
+          return http.Response('', 204);
+        }
+        if (r.method == 'DELETE') {
+          deletes++;
+          return http.Response('', 204);
+        }
+        if (r.url.path.endsWith('/me/')) {
+          return http.Response(
+            '{"profile":{"user_id":7,"display_name":"Nina"},"account":{"username":"nina"}}',
+            200,
+          );
+        }
+        return http.Response('{"count":0}', 200);
+      }),
+    );
+    await session.login('nina', 'sandi');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(session: session, onOpenJournal: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Hapus profil'));
+    await tester.tap(find.text('Hapus profil'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Hapus profil'),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Hapus profil'));
+    await tester.pumpAndSettle();
+    expect(deletes, 1);
+    expect(logouts, 0);
+    expect(session.isLoggedIn, isTrue);
+    expect(session.account?.id, 7);
+    expect(session.profileComplete, isFalse);
+    expect(session.displayName, isEmpty);
+    expect(find.text('Lengkapi profil'), findsOneWidget);
+  });
+
+  testWidgets('akun membuka konfirmasi hapus profil dan batal tanpa DELETE', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    final session = ApiSession(
+      client: MockClient((r) async {
+        requests.add(r);
+        if (r.url.path.endsWith('/token/')) {
+          return http.Response(
+            '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":true}',
+            200,
+          );
+        }
+        if (r.url.path.endsWith('/me/')) {
+          return http.Response(
+            '{"profile":{"user_id":7,"display_name":"Nina"},"account":{"username":"nina"}}',
+            200,
+          );
+        }
+        return http.Response('{"count":0}', 200);
+      }),
+    );
+    await session.login('nina', 'sandi');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(session: session, onOpenJournal: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Hapus profil'));
+    await tester.tap(find.text('Hapus profil'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Hapus profil'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
+    expect(session.profileComplete, isTrue);
+  });
+
   testWidgets('superuser non-staff tidak ditawarkan hapus akun', (
     tester,
   ) async {

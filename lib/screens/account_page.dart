@@ -6,6 +6,7 @@ import 'account_deletion_page.dart';
 import '../profiles/services/account_deletion_recovery.dart';
 import 'widgets/account_menu_section.dart';
 import '../profiles/screens/profile_form_page.dart';
+import '../profiles/screens/profile_deletion_page.dart';
 import '../profiles/models/profile.dart';
 import '../profiles/services/profile_service.dart';
 
@@ -154,6 +155,16 @@ class _AccountPageState extends State<AccountPage> {
         ),
       );
     }
+  }
+
+  Future<void> _deleteProfile() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ProfileDeletionPage(session: widget.session),
+      ),
+    );
+    // AccountPage listens to profile completeness and displays safe onboarding
+    // without logging out or automatically creating a replacement profile.
   }
 
   Future<void> _edit() async {
@@ -461,6 +472,12 @@ class _AccountPageState extends State<AccountPage> {
                                   : 'Keluar',
                               icon: Icons.logout,
                               onTap: _loggingOut ? null : _logout,
+                            ),
+                            AccountMenuItem(
+                              label: 'Hapus profil',
+                              icon: Icons.person_remove_outlined,
+                              danger: true,
+                              onTap: _deleteProfile,
                             ),
                             if (_own?.account.isStaff != true &&
                                 _own?.account.isSuperuser != true)

@@ -27,6 +27,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   bool _loading = true;
   int _request = 0;
   late int _revision;
+  late int _profileRevision;
   late bool _complete;
 
   @override
@@ -39,11 +40,13 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
 
   void _observeSession() {
     _revision = widget.session.authenticationRevision;
+    _profileRevision = widget.session.profileRevision;
     _complete = widget.session.profileComplete;
   }
 
   void _sessionChanged() {
     if (_revision == widget.session.authenticationRevision &&
+        _profileRevision == widget.session.profileRevision &&
         _complete == widget.session.profileComplete) {
       return;
     }

@@ -110,6 +110,16 @@ Flutter tidak mengambil cookie `sessionid`/`csrftoken` atau mengirim `X-CSRFToke
 
 Logout memanggil `POST /api/v1/auth/logout/` untuk mencabut token. State lokal tetap dibersihkan bila request gagal, tetapi kegagalan jaringan berarti pencabutan di server **belum dapat dipastikan**. Respons autentikasi tidak valid membersihkan sesi; pengguna perlu masuk kembali. Logout bukan penghapusan akun: alur penghapusan akun memiliki konfirmasi dan kontrak tersendiri, bukan bagian dari setup token/CORS ini.
 
+### Hapus profil, bukan hapus akun
+
+Menu **Hapus profil** pada halaman Akun membuka konfirmasi sebelum mengirim `DELETE /api/v1/profiles/me/` dengan token DRF. Endpoint tersedia setelah backend versi fitur ini dideploy; deployment PWS belum diverifikasi manual. Berhasil menghasilkan `204` kosong, termasuk bila profil sudah tidak ada. Hanya biodata profil dan referensi URL gambar yang dihapus: akun, email akun, token/login, listing, favorite, guide, dan report tetap ada. File pada host gambar eksternal tidak dihapus.
+
+Setelah sukses, aplikasi membersihkan ringkasan/draf/model profil, menetapkan status belum lengkap, dan menampilkan halaman akun non-Member dengan pilihan onboarding. Profil dapat dibuat kembali. Pembatalan tidak mengirim DELETE. `401` meminta login ulang; `403` dari DELETE adalah kegagalan izin/keamanan dan tidak dianggap profil berhasil dihapus.
+
+Jika hasil request tidak pasti, aplikasi tidak mengulang DELETE otomatis dan tidak mengklaim sukses. Gunakan **Periksa status profil** untuk GET profil sendiri; `403 profile_incomplete` pada pemeriksaan ini menyinkronkan status belum lengkap. Ini tidak membuktikan transaksi DELETE sebelumnya berhasil.
+
+**Hapus akun** memakai endpoint terpisah, `POST /api/v1/accounts/delete/`, dengan konfirmasi username/password dan konsekuensi permanen lebih luas. Integrasi hapus profil ini tidak mengubah alur hapus akun. Website berbasis sesi tetap wajib CSRF untuk operasi hapus; Flutter memakai token, dan Flutter Web tetap memerlukan CORS yang sesuai.
+
 ### Endpoint DRF di PWS
 
 Semua path pada tabel relatif terhadap `/api/v1/` (misalnya `GET /api/v1/categories/`).
@@ -118,7 +128,7 @@ Semua path pada tabel relatif terhadap `/api/v1/` (misalnya `GET /api/v1/categor
 |---|---|
 | Autentikasi Flutter (token DRF) | `POST auth/register/`; `POST auth/token/`; `POST auth/logout/` |
 | Akun website (sesi + CSRF, bukan login Flutter) | `POST accounts/register/`; `POST accounts/login/`; `POST accounts/logout/`; `POST accounts/delete/` |
-| Profil | `POST profiles/`; `GET`, `PATCH profiles/me/`; `GET profiles/<user_id>/` |
+| Profil | `POST profiles/`; `GET`, `PATCH`, `DELETE profiles/me/`; `GET profiles/<user_id>/` |
 | Kategori | `GET categories/` |
 | Listing | `GET`, `POST listings/`; `GET`, `PATCH`, `DELETE listings/<id>/`; `POST listings/<id>/status/`; `GET listings/mine/`; `GET listings/locations/` |
 | Favorit | `GET`, `POST favorites/`; `GET`, `PATCH`, `DELETE favorites/<id>/` |

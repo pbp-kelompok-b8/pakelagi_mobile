@@ -29,6 +29,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       key: TextEditingController(),
   };
   late int _revision;
+  late int _profileRevision;
   late bool _edit = widget.edit;
   OwnProfile? _original;
   String _contact = '';
@@ -41,11 +42,14 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
   Map<String, List<String>> _errors = {};
   bool get _changedSession =>
       widget.session.authenticationRevision != _revision;
+  bool get _staleForm =>
+      _changedSession || widget.session.profileRevision != _profileRevision;
 
   @override
   void initState() {
     super.initState();
     _revision = widget.session.authenticationRevision;
+    _profileRevision = widget.session.profileRevision;
     widget.session.addListener(_sessionChanged);
     _fields['email']!.text = widget.session.account?.email ?? '';
     if (_edit) _load();
@@ -58,6 +62,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     oldWidget.session.removeListener(_sessionChanged);
     widget.session.addListener(_sessionChanged);
     _revision = widget.session.authenticationRevision;
+    _profileRevision = widget.session.profileRevision;
     _edit = widget.edit;
     for (final controller in _fields.values) {
       controller.clear();
@@ -76,14 +81,22 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
   }
 
   void _sessionChanged() {
-    if (!_changedSession || !mounted) return;
+    if (!_staleForm || !mounted) return;
     for (final c in _fields.values) {
       c.clear();
     }
     setState(() {
       _original = null;
+      _contact = '';
+      _removeAvatar = false;
+      _removeCover = false;
       _errors = {};
-      _error = 'Sesi telah berubah. Silakan masuk kembali.';
+      _saveUncertain = false;
+      _busy = false;
+      _loading = false;
+      _error = _changedSession
+          ? 'Sesi telah berubah. Silakan masuk kembali.'
+          : 'Profil telah berubah. Buka kembali formulir untuk melanjutkan.';
     });
   }
 
@@ -95,7 +108,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     });
     try {
       final own = await ProfileService(session).fetchOwn();
-      if (!mounted || !identical(session, widget.session) || _changedSession) {
+      if (!mounted || !identical(session, widget.session) || _staleForm) {
         return;
       }
       _original = own;
@@ -115,7 +128,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
         _error = 'Data tersimpan telah diperiksa. Draf tetap dipertahankan; tinjau sebelum menyimpan lagi.';
       }
     } on ApiException catch (e) {
-      if (mounted && identical(session, widget.session) && !_changedSession) {
+      if (mounted && identical(session, widget.session) && !_staleForm) {
         if (e.isProfileIncomplete) {
           _edit = false;
           _original = null;
@@ -174,7 +187,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
 
   Future<void> _save() async {
     final session = widget.session;
-    if (_busy || _changedSession) return;
+    if (_busy || _staleForm) return;
     setState(() => _errors = {});
     if (!_form.currentState!.validate()) return;
     setState(() {
@@ -193,12 +206,12 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       } else {
         await service.onboard(_input());
       }
-      if (!mounted || !identical(session, widget.session) || _changedSession) {
+      if (!mounted || !identical(session, widget.session) || _staleForm) {
         return;
       }
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
-      if (mounted && identical(session, widget.session) && !_changedSession) {
+      if (mounted && identical(session, widget.session) && !_staleForm) {
         if (!_edit &&
             e.statusCode == 409 &&
             e.code == 'profile_already_complete') {
@@ -547,7 +560,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
         ),
       ),
       bottomNavigationBar:
-          _loading || _changedSession || (_edit && _original == null)
+          _loading || _staleForm || (_edit && _original == null)
           ? null
           : Container(
               decoration: const BoxDecoration(
@@ -590,7 +603,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
             ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _changedSession
+          : _staleForm
           ? Center(child: Text(_error!))
           : _edit && _original == null
           ? Center(
