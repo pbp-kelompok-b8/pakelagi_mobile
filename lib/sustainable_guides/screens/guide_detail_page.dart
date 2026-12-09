@@ -1,9 +1,12 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 // services.dart dibutuhkan untuk akses Clipboard (salin tautan saat tombol Share diklik)
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_config.dart';
 import '../../core/api_session.dart';
+import '../../profiles/screens/public_profile_page.dart';
 import '../models/guide.dart';
 import '../services/guide_api.dart';
 
@@ -29,12 +32,13 @@ class GuideDetailPage extends StatefulWidget {
   // Constructor widget:
   // - `required this.guide` = wajib dikirim saat membuka halaman ini
   // - `this.relatedGuides = const []` = opsional, kalau tidak dikirim default-nya list kosong
-  // - `this.api` = opsional (nullable), berguna juga nanti kalau mau bikin unit test
+  // - `this.api` & `this.session` = opsional (nullable), mendukung dependency injection untuk unit test
   const GuideDetailPage({
     super.key,
     required this.guide,
     this.relatedGuides = const [],
     this.api,
+    this.session,
   });
 
   // `final` = nilainya cuma diisi sekali di constructor dan tidak bisa diubah lagi.
@@ -42,6 +46,7 @@ class GuideDetailPage extends StatefulWidget {
   final List<Guide> relatedGuides;
   // Tanda `?` setelah tipe (`GuideApi?`) artinya variabel ini boleh bernilai `null`.
   final GuideApi? api;
+  final ApiSession? session;
 
   @override
   State<GuideDetailPage> createState() => _GuideDetailPageState();
@@ -49,13 +54,18 @@ class GuideDetailPage extends StatefulWidget {
 
 // Kelas State inilah yang menyimpan data yang bisa berubah-ubah dan me-render UI.
 class _GuideDetailPageState extends State<GuideDetailPage> {
-  // `late` = janji ke Dart bahwa variabel ini PASTI akan diisi nilainya nanti
-  // (di dalam initState) sebelum dipakai, jadi tidak perlu dibuat nullable (`?`).
+  // `late` = variabel pasti diinisialisasi di initState sebelum digunakan.
+  late final ApiSession _session;
   late final GuideApi _api;
   late Guide _guide;
   late List<Guide> _relatedGuides;
   bool _isRefreshing = false;
   String _authorAvatarUrl = '';
+
+  // Akun admin ("Tim Pakelagi") tidak memiliki halaman profil publik, sehingga
+  // navigasi profil hanya diaktifkan untuk penulis member yang memiliki ID.
+  bool get _canOpenAuthorProfile =>
+      _guide.author != null && _guide.authorName != 'Tim Pakelagi';
 
   // `initState()` dipanggil OTOMATIS tepat 1 kali saat halaman pertama kali dibuat.
   // Tempat yang tepat untuk menyiapkan data awal & memanggil API pertama kali.
@@ -65,7 +75,8 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
 
     // `widget.xxx` digunakan untuk mengambil properti milik kelas `GuideDetailPage` di atas.
     // Operator `??`: kalau `widget.api` tidak null, pakai itu; kalau null, buat `GuideApi()` baru.
-    _api = widget.api ?? GuideApi();
+    _session = widget.session ?? ApiSession.instance;
+    _api = widget.api ?? GuideApi(session: _session);
     _guide = widget.guide;
 
     // Filter daftar rekomendasi:
@@ -92,15 +103,13 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
     // Guard clause: kalau artikel tidak punya id (null), langsung berhenti.
     if (id == null) return;
 
-    // `setState(...)` memberi tahu Flutter: "Ada data berubah, tolong gambar ulang UI!"
+    // `setState(...)` memberi tahu Flutter untuk merender ulang UI.
     setState(() => _isRefreshing = true);
     try {
       // `await` = tunggu sampai request ke server selesai baru lanjut ke baris berikutnya.
       final fresh = await _api.getGuideDetail(id);
 
-      // PENTING di Flutter: saat sedang `await`, bisa saja user sudah menekan tombol Back
-      // sehingga halaman ini sudah dihancurkan. `mounted` mengecek apakah halaman masih aktif
-      // agar `setState` tidak melempar error.
+      // Pastikan State masih terpasang di widget tree setelah `await` sebelum memanggil `setState`.
       if (!mounted) return;
       setState(() => _guide = fresh);
     } on ApiException {
@@ -120,7 +129,7 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
 
     try {
       final url = await _api.getAuthorAvatarUrl(authorId);
-      // Cek `mounted` karena kita baru saja melewati `await`.
+      // Cek `mounted` karena proses melewati `await`.
       if (!mounted) return;
       // Hanya gambar ulang UI jika URL-nya berbeda dari state saat ini.
       if (url != _authorAvatarUrl) {
@@ -151,7 +160,7 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
   Future<void> _reload() async {
     await Future.wait([
       _loadFreshDetail(),
-      _loadAuthorAvatar(), // <-- Ikut segarkan foto profil saat pull-to-refresh
+      _loadAuthorAvatar(),
       if (_relatedGuides.isEmpty) _loadRelatedGuides(),
     ]);
   }
@@ -182,6 +191,20 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
       );
   }
 
+  // Membuka halaman profil publik penulis di modul `profiles`.
+  void _openAuthorProfile() {
+    if (!_canOpenAuthorProfile) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PublicProfilePage(
+          session: _session,
+          userId: _guide.author!,
+        ),
+      ),
+    );
+  }
+
   void _openRelated(Guide target) {
     // Spread operator `...`:
     // Membongkar hasil `.where(...)` agar langsung menjadi elemen-elemen di dalam list `nextRelated`
@@ -192,7 +215,6 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
     ];
 
     // `Navigator.push` menumpuk halaman detail baru di atas halaman saat ini.
-    // `(_)` artinya parameter BuildContext dari builder tidak perlu kita pakai.
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -200,6 +222,7 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
           guide: target,
           relatedGuides: nextRelated,
           api: _api,
+          session: _session,
         ),
       ),
     );
@@ -429,47 +452,63 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
               color: _ink,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
 
-          // 3. Baris identitas penulis (lingkaran inisial + nama + tanggal & waktu baca)
-          Row(
-            children: [
-              const SizedBox(width: 10),
-              _authorAvatar(),
-              // `Expanded` membuat Column teks mengambil sisa lebar Row agar tidak overflow jika nama panjang.
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          // 3. Baris identitas penulis (avatar + nama + tanggal & waktu baca).
+          // Dapat diketuk untuk membuka `PublicProfilePage` khusus penulis member.
+          Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _canOpenAuthorProfile ? _openAuthorProfile : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
                   children: [
-                    Text(
-                      _guide.authorName,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        height: 1.4,
-                        color: _ink,
+                    _authorAvatar(),
+                    const SizedBox(width: 10),
+                    // `Expanded` membuat Column teks mengambil sisa lebar Row agar tidak overflow jika nama panjang.
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _guide.authorName,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              height: 1.4,
+                              color: _ink,
+                            ),
+                          ),
+                          Text(
+                            metaLine,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              color: _tertiary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      metaLine,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
+                    if (_canOpenAuthorProfile)
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
                         color: _tertiary,
                       ),
-                    ),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
 
           // 4. Kotak ringkasan.
-          // Perhatikan kombinasi `if (...) ...[ widget1, widget2 ]`:
-          // Karena kita ingin menyisipkan DUA widget (SizedBox dan Container) saat ringkasan tidak kosong,
-          // kita bungkus jadi list lalu bongkar dengan spread operator `...`!
+          // Menyisipkan jarak dan Container sekaligus saat ringkasan tidak kosong.
           if (_guide.ringkasan.trim().isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -495,7 +534,6 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
       ),
     );
   }
-
 
   // Menampilkan foto profil bulat jika `_authorAvatarUrl` tersedia.
   // Jika kosong, masih mengunduh, atau link gambar error -> fallback ke lingkaran inisial.
@@ -541,7 +579,8 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
         errorBuilder: (_, _, _) => initialsFallback(),
       ),
     );
-  }  
+  }
+
   // Bagian "Baca juga" di bawah artikel.
   Widget _relatedSection() => Container(
     width: double.infinity,
@@ -691,16 +730,71 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
   }
 }
 
-/// Widget Stateless untuk merender teks Markdown sederhana menjadi susunan widget Flutter asli.
-/// Menggunakan `Text` dan `TextSpan` sehingga tidak perlu package tambahan & aman dari XSS.
-class _GuideMarkdownBody extends StatelessWidget {
+/// Renderer Markdown native Flutter yang diselaraskan dengan
+/// `sustainableguides/rendering.py` di backend Django (heading, nl2br,
+/// blockquote, list, garis pemisah, fenced code block, tabel, gambar, serta
+/// format inline termasuk tautan aktif dengan allowlist http/https/mailto).
+/// Menggunakan widget `Text`/`TextSpan` tanpa eksekusi HTML sehingga aman dari XSS.
+class _GuideMarkdownBody extends StatefulWidget {
   const _GuideMarkdownBody({required this.markdown});
 
   final String markdown;
 
   @override
+  State<_GuideMarkdownBody> createState() => _GuideMarkdownBodyState();
+}
+
+class _GuideMarkdownBodyState extends State<_GuideMarkdownBody> {
+  // Menyimpan seluruh TapGestureRecognizer yang dibuat selama build agar
+  // dibersihkan saat rebuild maupun dispose untuk mencegah memory leak.
+  final List<TapGestureRecognizer> _recognizers = [];
+
+  void _disposeRecognizers() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
+
+  /// Membuka tautan Markdown dengan allowlist skema yang identik dengan
+  /// sanitasi `nh3` di backend (`http`, `https`, dan `mailto`).
+  Future<void> _openUrl(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || uri.userInfo.isNotEmpty) return;
+
+    final isAllowedHttp =
+        (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+    final isAllowedMailto = uri.scheme == 'mailto' && uri.path.isNotEmpty;
+    if (!isAllowedHttp && !isAllowedMailto) return;
+
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Tautan tidak dapat dibuka.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final widgets = _parseBlocks(markdown);
+    _disposeRecognizers();
+
+    final widgets = _parseBlocks(widget.markdown);
     if (widgets.isEmpty) {
       return const Text(
         'Belum ada isi panduan.',
@@ -713,7 +807,8 @@ class _GuideMarkdownBody extends StatelessWidget {
     );
   }
 
-  // Memecah teks Markdown baris demi baris menjadi blok: garis pemisah, heading, quote, list, paragraf.
+  // Memecah teks Markdown baris demi baris menjadi blok: code block, garis pemisah,
+  // heading, gambar, tabel, quote, list, dan paragraf.
   List<Widget> _parseBlocks(String raw) {
     // Samakan line-ending Windows (\r\n) ke Unix (\n) lalu pecah per baris.
     final lines = raw.replaceAll('\r\n', '\n').split('\n');
@@ -729,8 +824,20 @@ class _GuideMarkdownBody extends StatelessWidget {
         continue;
       }
 
-      // 1. Garis pemisah horizontal (`---`, `***`, `___`)
-      // `r'...'` adalah raw string agar karakter backslash `\` di Regex tidak perlu ditulis dua kali.
+      // 1. Fenced code block (``` ... ```) — padanan tag <pre><code>
+      if (trimmed.startsWith('```')) {
+        final codeLines = <String>[];
+        i++;
+        while (i < lines.length && !lines[i].trim().startsWith('```')) {
+          codeLines.add(lines[i]);
+          i++;
+        }
+        if (i < lines.length) i++;
+        widgets.add(_buildCodeBlock(codeLines.join('\n')));
+        continue;
+      }
+
+      // 2. Garis pemisah horizontal (`---`, `***`, `___`)
       if (RegExp(r'^(-{3,}|\*{3,}|_{3,})$').hasMatch(trimmed)) {
         widgets.add(
           const Padding(
@@ -742,16 +849,13 @@ class _GuideMarkdownBody extends StatelessWidget {
         continue;
       }
 
-      // 2. Heading (`# Judul`, `## Subjudul`, dst.)
+      // 3. Heading (`# Judul`, `## Subjudul`, dst.)
       final headingMatch = RegExp(r'^(#{1,6})\s+(.+)$').firstMatch(trimmed);
       if (headingMatch != null) {
-        // Operator `!` (bang operator) memberi tahu Dart: "Aku yakin nilainya tidak null."
-        // Aman dipakai di sini karena pola regex grup 1 dan 2 wajib cocok jika `headingMatch != null`.
         final level = headingMatch.group(1)!.length;
         final text = headingMatch.group(2)!.trim();
 
-        // Chained ternary `? :` (seperti if - else if - else):
-        // level 1 -> 22.0, selain itu cek level 2 -> 18.0, selain itu -> 16.0.
+        // Skala ukuran heading: h1 -> 22.0, h2 -> 18.0, h3..h6 -> 16.0.
         final fontSize = level == 1
             ? 22.0
             : level == 2
@@ -777,7 +881,40 @@ class _GuideMarkdownBody extends StatelessWidget {
         continue;
       }
 
-      // 3. Blockquote (`> teks`) -> kumpulkan semua baris `>` yang berurutan menjadi 1 kotak tips hijau
+      // 4. Gambar berdiri sendiri (`![alt](url)`) — padanan tag <img>
+      final imageMatch = RegExp(
+        r'^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$',
+      ).firstMatch(trimmed);
+      if (imageMatch != null) {
+        widgets.add(
+          _buildMarkdownImage(
+            alt: imageMatch.group(1) ?? '',
+            url: imageMatch.group(2) ?? '',
+          ),
+        );
+        i++;
+        continue;
+      }
+
+      // 5. Tabel Markdown (padanan ekstensi `tables` di backend):
+      // dikenali jika baris memiliki `|` dan diikuti baris pemisah `| --- | --- |`.
+      if (trimmed.contains('|') &&
+          i + 1 < lines.length &&
+          _isTableSeparator(lines[i + 1].trim())) {
+        final headers = _splitTableRow(trimmed);
+        i += 2;
+        final rows = <List<String>>[];
+        while (i < lines.length &&
+            lines[i].trim().isNotEmpty &&
+            lines[i].trim().contains('|')) {
+          rows.add(_splitTableRow(lines[i].trim()));
+          i++;
+        }
+        widgets.add(_buildTable(headers, rows));
+        continue;
+      }
+
+      // 6. Blockquote (`> teks`) -> kumpulkan semua baris `>` yang berurutan menjadi 1 kotak tips hijau
       if (trimmed.startsWith('>')) {
         final quoteLines = <String>[];
         while (i < lines.length && lines[i].trim().startsWith('>')) {
@@ -789,7 +926,7 @@ class _GuideMarkdownBody extends StatelessWidget {
         continue;
       }
 
-      // 4. Unordered / Bullet list (`- item` atau `* item`)
+      // 7. Unordered / Bullet list (`- item` atau `* item`)
       if (RegExp(r'^[-*]\s+').hasMatch(trimmed)) {
         final items = <String>[];
         while (i < lines.length &&
@@ -801,7 +938,7 @@ class _GuideMarkdownBody extends StatelessWidget {
         continue;
       }
 
-      // 5. Ordered / Numbered list (`1. item`, `2. item`)
+      // 8. Ordered / Numbered list (`1. item`, `2. item`)
       if (RegExp(r'^\d+\.\s+').hasMatch(trimmed)) {
         final items = <String>[];
         while (i < lines.length &&
@@ -813,23 +950,29 @@ class _GuideMarkdownBody extends StatelessWidget {
         continue;
       }
 
-      // 6. Paragraf biasa: gabungkan baris berurutan sampai ketemu baris kosong atau sintaks blok lain
+      // 9. Paragraf biasa (mempertahankan newline layaknya ekstensi `nl2br`):
+      // gabungkan baris berurutan sampai ketemu baris kosong atau sintaks blok lain.
       final paraLines = <String>[];
       while (i < lines.length) {
         final current = lines[i].trim();
         if (current.isEmpty ||
             current.startsWith('#') ||
             current.startsWith('>') ||
+            current.startsWith('```') ||
+            RegExp(r'^!\[[^\]]*\]\([^)]+\)$').hasMatch(current) ||
             RegExp(r'^[-*]\s+').hasMatch(current) ||
             RegExp(r'^\d+\.\s+').hasMatch(current) ||
-            RegExp(r'^(-{3,}|\*{3,}|_{3,})$').hasMatch(current)) {
+            RegExp(r'^(-{3,}|\*{3,}|_{3,})$').hasMatch(current) ||
+            (current.contains('|') &&
+                i + 1 < lines.length &&
+                _isTableSeparator(lines[i + 1].trim()))) {
           break;
         }
         paraLines.add(current);
         i++;
       }
 
-      // `Text.rich` memungkinkan kita mencampur gaya teks (biasa, tebal, miring, kode) dalam 1 paragraf.
+      // `Text.rich` memungkinkan pencampuran gaya teks (biasa, tebal, miring, kode, tautan) dalam 1 paragraf.
       widgets.add(
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
@@ -848,6 +991,174 @@ class _GuideMarkdownBody extends StatelessWidget {
     }
 
     return widgets;
+  }
+
+  bool _isTableSeparator(String line) =>
+      RegExp(r'^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$').hasMatch(line);
+
+  List<String> _splitTableRow(String line) {
+    var cleaned = line.trim();
+    if (cleaned.startsWith('|')) cleaned = cleaned.substring(1);
+    if (cleaned.endsWith('|')) {
+      cleaned = cleaned.substring(0, cleaned.length - 1);
+    }
+    return cleaned.split('|').map((cell) => cell.trim()).toList();
+  }
+
+  // Merender blok kode dengan scroll horizontal agar baris panjang tidak overflow.
+  Widget _buildCodeBlock(String code) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _subtleBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderSubtle),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Text(
+          code,
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            fontSize: 13,
+            height: 1.5,
+            color: _ink,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  // Merender gambar Markdown dengan validasi skema URL http/https.
+  Widget _buildMarkdownImage({required String alt, required String url}) {
+    final uri = Uri.tryParse(url);
+    final isValid =
+        uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty;
+    if (!isValid) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.network(
+              url,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              semanticLabel: alt.isNotEmpty ? alt : null,
+              errorBuilder: (_, _, _) => Container(
+                height: 120,
+                width: double.infinity,
+                color: _subtleBg,
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.broken_image_outlined,
+                  color: _tertiary,
+                ),
+              ),
+            ),
+          ),
+          if (alt.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              alt.trim(),
+              style: const TextStyle(
+                fontSize: 12,
+                fontStyle: FontStyle.italic,
+                color: _tertiary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // Merender tabel Markdown dengan normalisasi jumlah sel per baris dan scroll horizontal.
+  Widget _buildTable(List<String> headers, List<List<String>> rows) {
+    final colCount = headers.length;
+    if (colCount == 0) return const SizedBox.shrink();
+
+    List<String> normalize(List<String> cells) => List.generate(
+      colCount,
+      (idx) => idx < cells.length ? cells[idx] : '',
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: _borderSubtle),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Table(
+            defaultColumnWidth: const IntrinsicColumnWidth(),
+            border: const TableBorder.symmetric(
+              inside: BorderSide(color: _borderSubtle),
+            ),
+            children: [
+              TableRow(
+                decoration: const BoxDecoration(color: _subtleBg),
+                children: normalize(headers)
+                    .map(
+                      (cell) => Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Text.rich(
+                          TextSpan(
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: _ink,
+                            ),
+                            children: _parseInline(cell),
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+              ...rows.map(
+                (row) => TableRow(
+                  children: normalize(row)
+                      .map(
+                        (cell) => Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          child: Text.rich(
+                            TextSpan(
+                              style: const TextStyle(
+                                fontSize: 13,
+                                height: 1.4,
+                                color: _muted,
+                              ),
+                              children: _parseInline(cell),
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   // Merender blockquote menjadi kotak "Tips dari komunitas" berwarna hijau lembut seperti di Figma.
@@ -883,7 +1194,6 @@ class _GuideMarkdownBody extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Lagi-lagi pakai `if (...) ...[...]` untuk menyisipkan judul + jarak sekaligus.
                   if (title != null) ...[
                     Text(
                       title,
@@ -958,11 +1268,11 @@ class _GuideMarkdownBody extends StatelessWidget {
     ),
   );
 
-  // Mem-parsing format inline di dalam teks: **bold**, *italic*, `code`, dan [teks](url).
+  // Mem-parsing format inline di dalam teks: **bold**, __bold__, *italic*, `code`, dan [teks](url).
   List<InlineSpan> _parseInline(String text) {
     final spans = <InlineSpan>[];
     final pattern = RegExp(
-      r'(\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`|\[([^\]]+)\]\(([^)]+)\))',
+      r'(\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|`([^`]+)`|\[([^\]]+)\]\(([^)]+)\))',
     );
     var lastEnd = 0;
 
@@ -971,27 +1281,27 @@ class _GuideMarkdownBody extends StatelessWidget {
       if (match.start > lastEnd) {
         spans.add(TextSpan(text: text.substring(lastEnd, match.start)));
       }
-      if (match.group(2) != null) {
-        // Grup 2 = **tebal**
+      if (match.group(2) != null || match.group(3) != null) {
+        // Grup 2 = **tebal**, Grup 3 = __tebal__
         spans.add(
           TextSpan(
-            text: match.group(2),
+            text: match.group(2) ?? match.group(3),
             style: const TextStyle(fontWeight: FontWeight.w700, color: _ink),
           ),
         );
-      } else if (match.group(3) != null) {
-        // Grup 3 = *miring*
-        spans.add(
-          TextSpan(
-            text: match.group(3),
-            style: const TextStyle(fontStyle: FontStyle.italic),
-          ),
-        );
       } else if (match.group(4) != null) {
-        // Grup 4 = `kode`
+        // Grup 4 = *miring*
         spans.add(
           TextSpan(
             text: match.group(4),
+            style: const TextStyle(fontStyle: FontStyle.italic),
+          ),
+        );
+      } else if (match.group(5) != null) {
+        // Grup 5 = `kode`
+        spans.add(
+          TextSpan(
+            text: match.group(5),
             style: const TextStyle(
               fontFamily: 'monospace',
               fontSize: 13.5,
@@ -1000,11 +1310,17 @@ class _GuideMarkdownBody extends StatelessWidget {
             ),
           ),
         );
-      } else if (match.group(5) != null) {
-        // Grup 5 = [label tautan](url) -> tampilkan labelnya dengan warna brand + garis bawah
+      } else if (match.group(6) != null && match.group(7) != null) {
+        // Grup 6 = label tautan, Grup 7 = URL tujuan
+        final url = match.group(7)!;
+        final recognizer = TapGestureRecognizer()
+          ..onTap = () => _openUrl(url);
+        _recognizers.add(recognizer);
+
         spans.add(
           TextSpan(
-            text: match.group(5),
+            text: match.group(6),
+            recognizer: recognizer,
             style: const TextStyle(
               color: _brand,
               decoration: TextDecoration.underline,

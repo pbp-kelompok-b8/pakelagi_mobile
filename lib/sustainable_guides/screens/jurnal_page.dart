@@ -1,5 +1,9 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
+import '../../account/login_page.dart';
+import '../../account/register_page.dart';
 import '../../core/api_session.dart';
 import '../models/guide.dart';
 import '../services/guide_api.dart';
@@ -17,17 +21,23 @@ const _green = Color(0xFF1F4535);
 const _greenSubtle = Color(0xFFE7F0EA);
 
 class JurnalPage extends StatefulWidget {
-  const JurnalPage({super.key, this.api});
+  const JurnalPage({super.key, this.api, this.session});
 
   final GuideApi? api;
+  final ApiSession? session;
 
   @override
   State<JurnalPage> createState() => _JurnalPageState();
 }
 
 class _JurnalPageState extends State<JurnalPage> {
+  late final ApiSession _session;
   late final GuideApi _api;
   late Future<List<Guide>> _guidesFuture;
+
+  // Cache 3 panduan acak untuk bagian "Pilihan editor" agar urutannya stabil
+  // saat widget rebuild (mis. ketika pengguna mengetik di kolom pencarian).
+  List<Guide> _featuredGuides = const [];
 
   GuideCategory _selectedCategory = GuideCategory.all;
   bool _isSearching = false;
@@ -37,19 +47,39 @@ class _JurnalPageState extends State<JurnalPage> {
   @override
   void initState() {
     super.initState();
-    _api = widget.api ?? GuideApi();
+    _session = widget.session ?? ApiSession.instance;
+    _api = widget.api ?? GuideApi(session: _session);
     _guidesFuture = _fetchGuides();
   }
 
-  Future<List<Guide>> _fetchGuides() =>
-      _api.getPublishedGuides(category: _selectedCategory.apiValue);
+  /// Mengambil daftar panduan terbit sesuai kategori aktif sekaligus memilih
+  /// 3 panduan secara acak untuk carousel "Pilihan editor" pada tab "Semua".
+  Future<List<Guide>> _fetchGuides() async {
+    final guides = await _api.getPublishedGuides(
+      category: _selectedCategory.apiValue,
+    );
+
+    if (_selectedCategory.apiValue == null && guides.isNotEmpty) {
+      // Salin list sebelum diacak agar urutan terbaru dari backend tidak berubah.
+      final pool = List<Guide>.of(guides)..shuffle(Random());
+      _featuredGuides = pool.take(3).toList();
+    } else {
+      _featuredGuides = const [];
+    }
+
+    return guides;
+  }
 
   Future<void> _reload() async {
     final future = _fetchGuides();
     setState(() {
       _guidesFuture = future;
     });
-    await future;
+    // Tangkap error di sini agar RefreshIndicator selesai normal; state error
+    // tetap ditangani oleh FutureBuilder.
+    try {
+      await future;
+    } catch (_) {}
   }
 
   void _selectCategory(GuideCategory category) {
@@ -84,15 +114,49 @@ class _JurnalPageState extends State<JurnalPage> {
           guide: guide,
           relatedGuides: allGuides,
           api: _api,
+          session: _session,
         ),
       ),
     );
   }
 
-  void _openDrafts() {
+  /// Membuka halaman draf pengguna. Jika sesi belum login, arahkan terlebih
+  /// dahulu ke `LoginPage` (dengan opsi pindah ke `RegisterPage`) lalu lanjut
+  /// ke `MyDraftsPage` setelah autentikasi sukses.
+  Future<void> _openDrafts() async {
+    if (!_session.isLoggedIn) {
+      final loggedIn = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (loginContext) => LoginPage(
+            session: _session,
+            onLoggedIn: () => Navigator.pop(loginContext, true),
+            onRegister: () async {
+              final registered = await Navigator.push<bool>(
+                loginContext,
+                MaterialPageRoute(
+                  builder: (registerContext) => RegisterPage(
+                    session: _session,
+                    onRegistered: () => Navigator.pop(registerContext, true),
+                    onLogin: () => Navigator.pop(registerContext, false),
+                  ),
+                ),
+              );
+              if (loginContext.mounted && registered == true) {
+                Navigator.pop(loginContext, true);
+              }
+            },
+          ),
+        ),
+      );
+      if (!mounted || loggedIn != true) return;
+    }
+
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => MyDraftsPage(api: _api)),
+      MaterialPageRoute(
+        builder: (_) => MyDraftsPage(api: _api, session: _session),
+      ),
     );
   }
 
@@ -151,19 +215,20 @@ class _JurnalPageState extends State<JurnalPage> {
     final allGuides = snapshot.data ?? const <Guide>[];
     final filtered = _applySearchFilter(allGuides);
 
-    // Tampilkan 2 artikel pertama di "Pilihan editor" saat melihat tab "Semua"
-    // tanpa kata kunci pencarian dan total artikel > 2.
+    // Tampilkan 3 artikel acak di "Pilihan editor" saat melihat tab "Semua"
+    // tanpa kata kunci pencarian. Bagian "Terbaru" tetap memuat daftar penuh
+    // urut terbaru agar tidak kosong saat total artikel <= 3.
     final showFeatured =
         _query.trim().isEmpty &&
         _selectedCategory.apiValue == null &&
-        filtered.length > 2;
-    final featured = showFeatured ? filtered.take(2).toList() : const <Guide>[];
-    final latest = showFeatured ? filtered.skip(2).toList() : filtered;
+        _featuredGuides.isNotEmpty;
 
     return [
-      if (featured.isNotEmpty)
-        SliverToBoxAdapter(child: _featuredSection(featured, allGuides)),
-      SliverToBoxAdapter(child: _latestSection(latest, allGuides)),
+      if (showFeatured)
+        SliverToBoxAdapter(
+          child: _featuredSection(_featuredGuides, allGuides),
+        ),
+      SliverToBoxAdapter(child: _latestSection(filtered, allGuides)),
     ];
   }
 
