@@ -29,11 +29,27 @@ android {
         versionName = flutter.versionName
     }
 
+    // Keystore rilis disuntikkan oleh GitHub Actions lewat environment variable.
+    // Tanpa keystore (build lokal), rilis ditandatangani dengan debug key.
+    val releaseKeystore = System.getenv("PAKELAGI_KEYSTORE_PATH")
+    signingConfigs {
+        create("release") {
+            if (releaseKeystore != null) {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("PAKELAGI_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("PAKELAGI_KEY_ALIAS")
+                keyPassword = System.getenv("PAKELAGI_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseKeystore != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

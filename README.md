@@ -162,7 +162,7 @@ Untuk Flutter, endpoint privat memakai header token di atas. `POST auth/register
 - **Deployment PWS web:** [david-liman-pakelagi.pws.cs.ui.ac.id](https://david-liman-pakelagi.pws.cs.ui.ac.id)
 - **Figma web:** [Web Design](https://www.figma.com/design/dCekkdFnlpwdcTY6vaXyrX/Web-Design?m=auto&t=WEkEhoembXHyU27W-1)
 - **Figma mobile:** [Mobile Design](https://www.figma.com/design/QZEtPQaa7BCS3UM4BhxhkX/Mobile-Design?node-id=20-4&m=dev)
-- **APK:** Belum tersedia. Tautan dapat ditambahkan setelah APK release dipublikasikan.
+- **APK:** [Unduh APK terbaru](https://github.com/pbp-kelompok-b8/pakelagi_mobile/releases/latest/download/pakelagi.apk) · [Semua release](https://github.com/pbp-kelompok-b8/pakelagi_mobile/releases)
 
 ---
 
@@ -217,7 +217,9 @@ Tanpa koneksi, Beranda, Katalog, dan Jual menampilkan pesan error dengan tombol 
 flutter build apk --release
 ```
 
-APK hasil build secara default berada di `build/app/outputs/flutter-apk/app-release.apk`. Untuk dibagikan, unggah APK ke lokasi distribusi kelompok lalu tambahkan tautannya pada bagian **Tautan Proyek**.
+APK hasil build secara default berada di `build/app/outputs/flutter-apk/app-release.apk`.
+
+Rilis resmi dibuat otomatis oleh GitHub Actions ([`.github/workflows/release-apk.yml`](.github/workflows/release-apk.yml)): setiap push ke `main` membangun APK release, menandatanganinya dengan keystore dari secrets repo (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`), lalu menerbitkannya sebagai GitHub Release terbaru.
 
 ---
 
