@@ -4,6 +4,8 @@ Aplikasi mobile Flutter untuk Pakelagi, platform yang membantu masyarakat Indone
 
 > **Status:** kelima modul (Listings, Profiles, Favorites, Sustainable Guides, Reports & Moderation) sudah terintegrasi dalam satu aplikasi dan terhubung ke API DRF di PWS, termasuk login dan registrasi dengan token DRF.
 
+**Video promosi Pakelagi:** [Tonton di YouTube](https://youtu.be/4ZI5dAJmedE)
+
 ---
 
 ## Deskripsi Aplikasi
@@ -163,6 +165,7 @@ Untuk Flutter, endpoint privat memakai header token di atas. `POST auth/register
 - **Deployment PWS web:** [david-liman-pakelagi.pws.cs.ui.ac.id](https://david-liman-pakelagi.pws.cs.ui.ac.id)
 - **Figma web:** [Web Design](https://www.figma.com/design/dCekkdFnlpwdcTY6vaXyrX/Web-Design?m=auto&t=WEkEhoembXHyU27W-1)
 - **Figma mobile:** [Mobile Design](https://www.figma.com/design/QZEtPQaa7BCS3UM4BhxhkX/Mobile-Design?node-id=20-4&m=dev)
+- **Video promosi:** [youtu.be/4ZI5dAJmedE](https://youtu.be/4ZI5dAJmedE)
 - **APK:** [Unduh APK terbaru](https://github.com/pbp-kelompok-b8/pakelagi_mobile/releases/latest/download/pakelagi.apk) · [Semua release](https://github.com/pbp-kelompok-b8/pakelagi_mobile/releases)
 
 ---
