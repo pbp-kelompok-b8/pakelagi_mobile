@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pakelagi_mobile/core/api_session.dart';
-import 'package:pakelagi_mobile/screens/register_page.dart';
-import 'package:pakelagi_mobile/screens/akun_guest_view.dart';
+import 'package:pakelagi_mobile/account/register_page.dart';
+import 'package:pakelagi_mobile/account/akun_guest_view.dart';
 
 void main() {
   testWidgets('akun yang sudah login tidak ditawari form Daftar', (

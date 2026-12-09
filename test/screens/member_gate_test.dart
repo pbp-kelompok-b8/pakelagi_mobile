@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:pakelagi_mobile/screens/member_gate.dart';
+import 'package:pakelagi_mobile/account/member_gate.dart';
 import 'package:pakelagi_mobile/core/api_session.dart';
 
 import '../core/authentication_fixture.dart';

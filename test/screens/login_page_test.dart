@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pakelagi_mobile/core/api_session.dart';
-import 'package:pakelagi_mobile/screens/login_page.dart';
+import 'package:pakelagi_mobile/account/login_page.dart';
 
 void main() {
   testWidgets('submit ganda dicegah dan tujuan sukses membaca state server', (

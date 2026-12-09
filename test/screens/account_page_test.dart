@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pakelagi_mobile/core/api_session.dart';
-import 'package:pakelagi_mobile/screens/account_page.dart';
+import 'package:pakelagi_mobile/account/account_page.dart';
 
 void main() {
   testWidgets('hapus profil kembali ke akun belum Member tanpa logout', (

@@ -4,8 +4,8 @@ import 'package:http/testing.dart';
 import 'package:pakelagi_mobile/core/api_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pakelagi_mobile/favorites/widgets/favorite_button.dart';
-import 'package:pakelagi_mobile/screens/login_page.dart';
-import 'package:pakelagi_mobile/screens/register_page.dart';
+import 'package:pakelagi_mobile/account/login_page.dart';
+import 'package:pakelagi_mobile/account/register_page.dart';
 
 import '../favorites/fake_favorite_api.dart';
 
