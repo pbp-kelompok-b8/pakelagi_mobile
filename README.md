@@ -2,7 +2,7 @@
 
 Aplikasi mobile Flutter untuk Pakelagi, platform yang membantu masyarakat Indonesia menemukan dan memasang listing pakaian *preloved*. Aplikasi web Pakelagi menjadi layanan backend dan pengelolaan data bersama.
 
-> **Status:** semua modul sudah bisa dibuka dari aplikasi. Modul **Clothing Listings** (tab Katalog dan Jual, serta listing di Beranda) dan **Saved Favorites** (halaman Favorit dan tombol hati) sudah terhubung ke API DRF di PWS. Jurnal masih memakai data contoh lokal; halaman modul lain masih kerangka navigasi.
+> **Status:** kelima modul (Listings, Profiles, Favorites, Sustainable Guides, Reports & Moderation) sudah terintegrasi dalam satu aplikasi dan terhubung ke API DRF di PWS, termasuk login dan registrasi dengan token DRF.
 
 ---
 
@@ -37,7 +37,7 @@ Di luar cakupan: payment gateway sungguhan, integrasi kurir/pengiriman, dan alam
 
 ## Modul dan Pembagian Kerja
 
-Pembagian berikut adalah ruang lingkup web/mobile dan penanggung jawab setiap modul. Petunjuk navigasi menunjukkan cara membuka kerangka modul, bukan fitur yang sudah selesai.
+Pembagian berikut adalah ruang lingkup web/mobile dan penanggung jawab setiap modul. Petunjuk navigasi menunjukkan cara membuka modul di aplikasi.
 
 ### 1. Clothing Listings — Nugraha Kautsarrizqi Caksana (`2506541250`)
 
@@ -51,7 +51,7 @@ Listing pakaian dengan katalog, pencarian judul/brand, filter kategori/ukuran/ko
 
 - **Beranda:** "Baru masuk" berisi 4 listing terbaru dari API dan ikut tersaring chip kategori; banner Outerwear menampilkan harga termurah dari API; kartu "Jelajahi kategori" memakai jumlah dari `GET /api/v1/categories/`; bagian "Pilihan di Bandung" memakai filter kota. Kotak cari, "Lihat koleksi", kartu kategori, dan "Lihat semua" membuka tab Katalog dengan filter yang sesuai.
 
-**Fitur tambahan khusus mobile** (endpoint di [`docs/feat/listings/mobile-extras-api.md`](https://github.com/pbp-kelompok-b8/pakelagi/blob/dev/docs/feat/listings/mobile-extras-api.md) repo web). Endpoint ini ada di branch backend `feat/listings-extras` dan baru aktif di PWS setelah di-merge ke `dev` lalu `main`; sebelum itu menu terkait hanya menampilkan pesan error, tidak crash.
+**Fitur tambahan khusus mobile** (endpoint di [`docs/feat/listings/mobile-extras-api.md`](https://github.com/pbp-kelompok-b8/pakelagi/blob/dev/docs/feat/listings/mobile-extras-api.md) repo web).
 
 - **Moderasi listing:** moderator (superuser) membuka **Jual → Moderasi** untuk melihat semua listing termasuk yang disembunyikan, mencari, memfilter status, lalu menyembunyikan atau memunculkan kembali dengan konfirmasi. Tab **Laporan** menampilkan laporan pengguna (dari API modul Reports); dari detail laporan, moderator bisa langsung menyembunyikan listing yang dilaporkan. Status laporan tetap diubah di web `/moderation/reports/`. Menu ini tidak muncul untuk akun lain, dan server tetap membalas 403.
 - **Upload foto:** form listing punya tombol **Galeri** dan **Kamera** (`image_picker`). Foto dikompres di HP, diunggah dengan indikator progres, lalu server memperkecil foto dan membuang metadata EXIF/GPS. URL gambar manual tetap bisa dipakai.
@@ -64,7 +64,7 @@ AI Disclosure modul ini: [`docs/feat/listings/AI-disclosure.md`](docs/feat/listi
 
 Profil member terhubung satu-ke-satu dengan akun Django. Cakupannya onboarding, display name, bio, kota umum, kontak, dan etalase listing publik. Kontak penjual dibatasi untuk pengguna yang memenuhi aturan akses.
 
-**Navigasi Flutter:** tab **Akun**. Login dan pengelolaan profil belum terhubung ke backend.
+**Navigasi Flutter:** tab **Akun**. Fitur yang tersedia: masuk dan daftar akun (token DRF), onboarding dan edit profil, profil publik penjual, serta hapus profil dan hapus akun. Semuanya terhubung ke `auth/`, `profiles/`, dan `accounts/delete/`. Menu Akun juga membuka Listing saya, Favorit, Laporan saya, dan Draf jurnal.
 
 ### 3. Saved Favorites — David Liman (`2506601956`)
 
@@ -80,13 +80,13 @@ Member dapat menyimpan listing yang memenuhi syarat, melihat daftar privat, meng
 
 Panduan mengenai perawatan, perbaikan, penggunaan ulang, dan *slow fashion*. Member dapat mengirim draf; moderator meninjau dan mengatur publikasinya.
 
-**Navigasi Flutter:** tab **Jurnal** membuka halaman panduan yang sudah ada, dengan data contoh lokal.
+**Navigasi Flutter:** tab **Jurnal** menampilkan panduan terbit dari `GET /api/v1/guides/` beserta halaman detailnya. Member bisa menulis dan mengelola draf (**Akun → Draf jurnal**) lewat `guides/` dan `guides/my-submissions/`.
 
 ### 5. Reports & Moderation — Clevraldo Limuel (`2506656583`)
 
-Rancangan modul untuk pelaporan listing dan peninjauan laporan oleh moderator.
+Pelaporan listing oleh member dan peninjauan laporan oleh moderator.
 
-**Navigasi Flutter:** **Akun → Laporan**. Halaman belum bisa mengirim atau meninjau laporan.
+**Navigasi Flutter:** tombol **Laporkan listing ini** di detail listing membuat laporan. **Akun → Laporan saya** menampilkan laporan sendiri dan bisa mengubah atau menghapus yang masih terbuka. Moderator meninjau laporan dan mengubah statusnya. Semuanya lewat `/api/v1/reports/`.
 
 ---
 
@@ -98,7 +98,7 @@ Rancangan modul untuk pelaporan listing dan peninjauan laporan oleh moderator.
 | **Member** | Menggunakan fitur guest, mengelola listing miliknya, profil, dan favorit; dapat menghubungi penjual sesuai aturan akses. Dapat mengirim/mengelola draf guide sesuai status. |
 | **Admin/staff** | Menjaga kualitas konten. Listing dimoderasi melalui Django Admin; peninjauan panduan dan laporan mengikuti izin backend. |
 
-Satu akun member dapat menjadi penjual sekaligus pencari pakaian. Pada prototipe Flutter saat ini, login dan pembagian hak akses tersebut belum diimplementasikan.
+Satu akun member dapat menjadi penjual sekaligus pencari pakaian. Aplikasi Flutter menerapkan peran yang sama: tamu diminta masuk sebelum melakukan aksi member, dan menu moderasi hanya muncul untuk moderator. Izin tetap divalidasi oleh server.
 
 ---
 
@@ -228,7 +228,7 @@ APK hasil build secara default berada di `build/app/outputs/flutter-apk/app-rele
 - Klien API bersama: `lib/core/api_config.dart` (alamat backend) dan `lib/core/api_session.dart` (token dalam memori, state autentikasi, upload multipart, error).
 - Modul listing: `lib/listings/` (`models/`, `services/listing_service.dart`, `screens/`, `widgets/`), keranjang dan pesanan di `lib/orders/`, chat di `lib/chats/`. Test inti ada di `test/` dan memakai backend palsu (`test/listings/fake_listing_api.dart`), jadi tidak butuh internet.
 - Modul favorit: `lib/favorites/` (`models/favorite.dart`, `services/favorite_service.dart`, `favorites_store.dart`, `screens/favorites_page.dart`, `widgets/`). Test ada di `test/favorites/` dan memakai backend palsu.
-- Beranda (`lib/screens/beranda_page.dart`) mengambil listing dari API lewat `ListingService` dan memakai tombol hati modul favorit; notifikasi dan kartu jurnal di dalamnya masih lokal. Jurnal (`lib/sustainable_guides/screens/jurnal_page.dart`) masih menampilkan data contoh lokal.
+- Beranda (`lib/screens/beranda_page.dart`) mengambil listing dari API lewat `ListingService` dan memakai tombol hati modul favorit; notifikasi dan kartu jurnal di dalamnya masih lokal. Modul lain: akun dan profil di `lib/account/` dan `lib/profiles/`, panduan di `lib/sustainable_guides/`, laporan di `lib/reports/`.
 - Asset gambar dan font aplikasi berada di direktori `assets/`.
 
 ---
