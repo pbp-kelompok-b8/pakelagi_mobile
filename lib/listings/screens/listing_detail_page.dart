@@ -16,6 +16,7 @@ import '../widgets/listing_image.dart';
 import '../widgets/listing_login_sheet.dart';
 import '../widgets/listing_style.dart';
 import 'listing_form_page.dart';
+import 'storefront_page.dart';
 
 import '../../reports/models/report.dart';
 import '../../reports/screens/report_form_page.dart';
@@ -682,16 +683,34 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
               ),
             ],
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) => PublicProfilePage(
-                  session: widget.service.session,
-                  userId: seller.id,
+          Wrap(
+            spacing: 4,
+            children: [
+              TextButton.icon(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => StorefrontPage(
+                      service: widget.service,
+                      sellerId: seller.id,
+                      sellerName: seller.displayName,
+                    ),
+                  ),
                 ),
+                icon: const Icon(Icons.storefront_outlined, size: 18),
+                label: const Text('Lihat etalase'),
               ),
-            ),
-            child: const Text('Lihat profil penjual'),
+              TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => PublicProfilePage(
+                      session: widget.service.session,
+                      userId: seller.id,
+                    ),
+                  ),
+                ),
+                child: const Text('Lihat profil penjual'),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           const Text(

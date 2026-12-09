@@ -41,6 +41,25 @@ class ListingService {
       _detail(await session.getJson('listings/$id/'));
 
   /// Listing milik akun yang login, beserta jumlah per tab.
+  /// Etalase publik penjual. [tab]: `dijual` atau `terjual`. Listing Hidden
+  /// tidak pernah dikirim server, dan kontak penjual tidak ada di sini.
+  Future<Storefront> fetchStorefront(
+    int sellerId, {
+    String tab = 'dijual',
+    ListingSort sort = ListingSort.terbaru,
+    int page = 1,
+  }) async {
+    final data = await session.getJson(
+      'listings/sellers/$sellerId/',
+      query: {
+        'tab': tab,
+        if (sort != ListingSort.terbaru) 'sort': sort.value,
+        if (page > 1) 'page': '$page',
+      },
+    );
+    return Storefront.fromJson(data);
+  }
+
   Future<ListingPage> fetchMine({
     MineTab tab = MineTab.semua,
     int page = 1,

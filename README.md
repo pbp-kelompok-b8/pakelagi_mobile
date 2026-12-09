@@ -47,6 +47,7 @@ Listing pakaian dengan katalog, pencarian judul/brand, filter kategori/ukuran/ko
 
 - **Katalog:** listing `Available` dengan pencarian judul/brand, chip kategori, filter (ukuran, kondisi, rentang harga, kota, tag keberlanjutan, urutan), infinite scroll, dan tarik untuk refresh. Kartu membuka halaman detail.
 - **Detail:** foto, harga, atribut, tag keberlanjutan, deskripsi, dan ringkasan penjual. Pemilik bisa mengubah, menandai terjual/dijual lagi, dan menghapus listing.
+- **Etalase penjual:** dari kartu penjual di detail listing (**Lihat etalase**) atau **Akun → Lihat etalase** untuk etalase sendiri. Tab Dijual/Terjual dengan jumlahnya, urutan (terbaru/harga), dan muat lagi saat scroll, dari `GET /api/v1/listings/sellers/<id>/`. Listing yang disembunyikan tidak pernah tampil, dan kontak penjual tetap lewat profil publik.
 - **Jual:** tamu diminta masuk; member berprofil lengkap melihat "Listing saya" per status dan bisa memasang listing baru. Form mengikuti `ListingForm` web, termasuk saran kota dari Nominatim.
 
 - **Beranda:** "Baru masuk" berisi 4 listing terbaru dari API dan ikut tersaring chip kategori; banner Outerwear menampilkan harga termurah dari API; kartu "Jelajahi kategori" memakai jumlah dari `GET /api/v1/categories/`; bagian "Pilihan di Bandung" memakai filter kota. Kotak cari, "Lihat koleksi", kartu kategori, dan "Lihat semua" membuka tab Katalog dengan filter yang sesuai.

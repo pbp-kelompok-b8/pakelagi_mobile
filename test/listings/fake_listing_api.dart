@@ -367,6 +367,32 @@ class FakeListingApi {
         },
       ]);
     }
+    final storefront = RegExp(r'^/api/v1/listings/sellers/(\d+)/$')
+        .firstMatch(path);
+    if (storefront != null) {
+      // Penjual 1 (Nina Arum) punya 2 listing dijual dan 1 terjual.
+      if (storefront.group(1) != '1') {
+        return _json({'detail': 'Not found.'}, 404);
+      }
+      final tab = request.url.queryParameters['tab'] ?? 'dijual';
+      return _json({
+        'count': tab == 'terjual' ? 1 : 2,
+        'next': null,
+        'previous': null,
+        'results': tab == 'terjual'
+            ? [card(61, status: 'Sold')]
+            : [card(41), card(42)],
+        'seller': {
+          'id': 1,
+          'display_name': 'Nina Arum',
+          'city': 'Kota Bandung, Jawa Barat',
+          'avatar_url': '',
+        },
+        'counts': {'available': 2, 'sold': 1},
+        'tab': tab,
+        'sort': request.url.queryParameters['sort'] ?? 'terbaru',
+      });
+    }
     if (path == '/api/v1/listings/moderation/') {
       if (!loggedIn || !moderator) {
         return _json({

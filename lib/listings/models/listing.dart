@@ -383,3 +383,39 @@ class LocationSearchResult {
   final List<LocationSuggestion> results;
   final String attribution;
 }
+
+/// Etalase publik seorang penjual (`GET listings/sellers/<id>/`).
+class Storefront {
+  const Storefront({
+    required this.sellerId,
+    required this.sellerName,
+    required this.sellerCity,
+    required this.availableCount,
+    required this.soldCount,
+    required this.page,
+  });
+
+  factory Storefront.fromJson(Object? raw) {
+    final json = raw is Map ? raw : const {};
+    final seller = json['seller'] is Map ? json['seller'] as Map : const {};
+    final counts = json['counts'] is Map ? json['counts'] as Map : const {};
+    final name = _toText(seller['display_name']).trim();
+    return Storefront(
+      sellerId: _toInt(seller['id']),
+      sellerName: name.isEmpty ? 'Penjual Pakelagi' : name,
+      sellerCity: _toText(seller['city']).trim(),
+      availableCount: _toInt(counts['available']),
+      soldCount: _toInt(counts['sold']),
+      page: ListingPage.fromJson(json),
+    );
+  }
+
+  final int sellerId;
+  final String sellerName;
+  final String sellerCity;
+  final int availableCount;
+  final int soldCount;
+
+  /// Kartu untuk tab yang diminta (Dijual atau Terjual).
+  final ListingPage page;
+}

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/api_session.dart';
+import '../listings/screens/storefront_page.dart';
+import '../listings/services/listing_service.dart';
 import 'akun_guest_view.dart';
 import 'account_deletion_page.dart';
 import '../profiles/services/account_deletion_recovery.dart';
@@ -114,6 +116,21 @@ class _AccountPageState extends State<AccountPage> {
       if (!mounted || revision != _revision || !_member) return;
       setState(() => _countErrors.add(label));
     }
+  }
+
+  /// Etalase publik milik akun ini (sama seperti yang dilihat pembeli).
+  void _openStorefront() {
+    final account = widget.session.account;
+    if (account == null) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => StorefrontPage(
+          service: ListingService(widget.session),
+          sellerId: account.id,
+          sellerName: _own?.profile.displayName,
+        ),
+      ),
+    );
   }
 
   void _unavailable(String title) {
@@ -347,8 +364,7 @@ class _AccountPageState extends State<AccountPage> {
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
-                                          onPressed: () =>
-                                              _unavailable('Etalase'),
+                                          onPressed: _openStorefront,
                                           child: const Text('Lihat etalase'),
                                         ),
                                       ),
