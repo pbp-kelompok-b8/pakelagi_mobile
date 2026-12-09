@@ -609,17 +609,19 @@ class _MyReportsPageState extends State<MyReportsPage> {
         ),
         centerTitle: false,
         actions: [
-          IconButton(
-            tooltip: 'Moderasi Laporan (Admin)',
-            onPressed: () {
-              Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => ModerationReportsPage(session: _session),
-                ),
-              );
-            },
-            icon: const Icon(Icons.shield_outlined),
-          ),
+          // Hanya moderator yang punya akses ke peninjauan laporan.
+          if (_session.isModerator)
+            IconButton(
+              tooltip: 'Moderasi Laporan (Admin)',
+              onPressed: () {
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => ModerationReportsPage(session: _session),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.shield_outlined),
+            ),
         ],
       ),
       body: ListenableBuilder(

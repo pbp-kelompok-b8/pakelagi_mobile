@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/api_session.dart';
+import '../favorites/favorites_store.dart';
 import '../listings/screens/storefront_page.dart';
 import '../listings/services/listing_service.dart';
 import 'akun_guest_view.dart';
@@ -48,11 +49,33 @@ class _AccountPageState extends State<AccountPage> {
   int _revision = -1;
   bool _member = false;
 
+  late final FavoritesStore _favorites = FavoritesStore.of(widget.session);
+
   @override
   void initState() {
     super.initState();
     widget.session.addListener(_sessionChanged);
+    _favorites.addListener(_favoritesChanged);
     _sessionChanged();
+  }
+
+  /// Hati di Beranda/Katalog/detail mengubah favorit tanpa membuka halaman
+  /// ini, jadi jumlahnya diikuti dari [FavoritesStore] yang sama.
+  void _favoritesChanged() {
+    if (!mounted || !_member) return;
+    if (!_favorites.loaded) {
+      // Daftar lengkap belum dimuat: minta ulang jumlahnya dari server.
+      if (!_favorites.isLoading) _loadCount('Favorit', 'favorites/');
+      return;
+    }
+    final count = _favorites.items.length;
+    if (_counts['Favorit'] == count && !_countErrors.contains('Favorit')) {
+      return;
+    }
+    setState(() {
+      _counts['Favorit'] = count;
+      _countErrors.remove('Favorit');
+    });
   }
 
   void _sessionChanged() {
@@ -204,6 +227,7 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void dispose() {
     widget.session.removeListener(_sessionChanged);
+    _favorites.removeListener(_favoritesChanged);
     super.dispose();
   }
 
