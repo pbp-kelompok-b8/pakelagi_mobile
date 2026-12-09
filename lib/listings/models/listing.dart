@@ -390,6 +390,7 @@ class Storefront {
     required this.sellerId,
     required this.sellerName,
     required this.sellerCity,
+    this.sellerAvatarUrl = '',
     required this.availableCount,
     required this.soldCount,
     required this.page,
@@ -404,6 +405,7 @@ class Storefront {
       sellerId: _toInt(seller['id']),
       sellerName: name.isEmpty ? 'Penjual Pakelagi' : name,
       sellerCity: _toText(seller['city']).trim(),
+      sellerAvatarUrl: _toText(seller['avatar_url']).trim(),
       availableCount: _toInt(counts['available']),
       soldCount: _toInt(counts['sold']),
       page: ListingPage.fromJson(json),
@@ -413,6 +415,7 @@ class Storefront {
   final int sellerId;
   final String sellerName;
   final String sellerCity;
+  final String sellerAvatarUrl;
   final int availableCount;
   final int soldCount;
 
