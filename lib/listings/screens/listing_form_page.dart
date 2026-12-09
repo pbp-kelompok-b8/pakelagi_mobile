@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api_session.dart';
-import '../../screens/member_gate.dart';
+import '../../account/member_gate.dart';
 import '../models/listing.dart';
 import '../models/listing_input.dart';
 import '../services/listing_service.dart';

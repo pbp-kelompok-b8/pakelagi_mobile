@@ -9,7 +9,7 @@ import '../listings/screens/my_listings_page.dart';
 import '../listings/services/listing_service.dart';
 import '../sustainable_guides/screens/jurnal_page.dart';
 import 'beranda_page.dart';
-import 'account_page.dart';
+import '../account/account_page.dart';
 
 enum _Tab { beranda, katalog, jual, jurnal, akun }
 

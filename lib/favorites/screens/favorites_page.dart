@@ -5,7 +5,7 @@ import '../../listings/screens/listing_detail_page.dart';
 import '../../listings/services/listing_service.dart';
 import '../../listings/utils/format.dart';
 import '../../listings/widgets/listing_image.dart';
-import '../../screens/member_gate.dart';
+import '../../account/member_gate.dart';
 import '../../listings/widgets/listing_style.dart';
 import '../favorites_store.dart';
 import '../models/favorite.dart';

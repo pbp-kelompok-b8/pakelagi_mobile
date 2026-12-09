@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
-import '../../screens/authentication_flow.dart';
+import '../../account/authentication_flow.dart';
 
 /// Adapter kompatibel untuk pemanggil lama di modul Jual dan Favorit.
 /// Aksi hanya boleh dilanjutkan setelah profil lengkap.

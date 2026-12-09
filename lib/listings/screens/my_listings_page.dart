@@ -4,7 +4,7 @@ import '../../core/api_session.dart';
 import '../models/listing.dart';
 import '../services/listing_service.dart';
 import '../widgets/listing_card.dart';
-import '../../screens/member_gate.dart';
+import '../../account/member_gate.dart';
 import '../widgets/listing_style.dart';
 import 'listing_detail_page.dart';
 import 'listing_form_page.dart';

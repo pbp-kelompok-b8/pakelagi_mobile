@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
-import '../../screens/member_gate.dart';
+import '../../account/member_gate.dart';
 import '../../profiles/screens/public_profile_page.dart';
 import '../../favorites/favorites_store.dart';
 import '../../favorites/widgets/favorite_button.dart';

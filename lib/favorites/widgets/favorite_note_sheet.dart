@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
-import '../../screens/member_gate.dart';
+import '../../account/member_gate.dart';
 import '../../listings/utils/format.dart';
 import '../../listings/widgets/listing_image.dart';
 import '../../listings/widgets/listing_style.dart';
