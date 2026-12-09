@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api_session.dart';
+import '../../screens/member_gate.dart';
 import '../models/listing.dart';
 import '../models/listing_input.dart';
 import '../services/listing_service.dart';
@@ -53,6 +54,10 @@ class _ListingFormPageState extends State<ListingFormPage> {
   late double? _latitude = _start?.latitude;
   late double? _longitude = _start?.longitude;
 
+  late final ApiSession _session = widget.service.session;
+  late final int _authenticationRevision;
+  bool _invalidated = false;
+
   bool _saving = false;
   bool _showChoiceErrors = false;
   ApiException? _serverError;
@@ -69,12 +74,30 @@ class _ListingFormPageState extends State<ListingFormPage> {
   @override
   void initState() {
     super.initState();
+    _authenticationRevision = _session.authenticationRevision;
+    _session.addListener(_onSessionChanged);
     _previewUrl = _imageUrl.text.trim();
     _imageUrl.addListener(_onImageChanged);
   }
 
+  void _onSessionChanged() {
+    if (_invalidated ||
+        _authenticationRevision == _session.authenticationRevision) {
+      return;
+    }
+    _locationDebounce?.cancel();
+    _locationRequest++;
+    setState(() {
+      _invalidated = true;
+      _saving = false;
+      _serverError = null;
+      _suggestions = const [];
+    });
+  }
+
   @override
   void dispose() {
+    _session.removeListener(_onSessionChanged);
     _locationDebounce?.cancel();
     _imageUrl.removeListener(_onImageChanged);
     for (final c in [_title, _brand, _price, _imageUrl, _city, _description]) {
@@ -158,6 +181,10 @@ class _ListingFormPageState extends State<ListingFormPage> {
   // ---------- Simpan ----------
 
   Future<void> _submit() async {
+    if (_invalidated ||
+        _authenticationRevision != _session.authenticationRevision) {
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     // Error server lama dibuang dulu supaya validasi lokal tidak terhalang.
     _serverError = null;
@@ -195,14 +222,24 @@ class _ListingFormPageState extends State<ListingFormPage> {
       final saved = _isEdit
           ? await widget.service.update(widget.initial!.id, input)
           : await widget.service.create(input);
-      if (!mounted) return;
+      if (!mounted || _invalidated) return;
       Navigator.of(context).pop(saved);
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _serverError = e;
-      });
+      if (!mounted || (_invalidated && !_session.sessionExpired)) return;
+      setState(() => _saving = false);
+      if (showMemberAccessRecovery(
+        context,
+        _session,
+        e,
+        onReady: () async {
+          if (mounted) Navigator.of(context).pop();
+        },
+      )) {
+        setState(() => _invalidated = true);
+        return;
+      }
+      if (_invalidated) return;
+      setState(() => _serverError = e);
       // Error per field ditampilkan lewat validator, jadi validasi ulang.
       _formKey.currentState?.validate();
       _toast(e.message);
@@ -254,6 +291,23 @@ class _ListingFormPageState extends State<ListingFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_invalidated) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Sesi berubah')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Sesi berubah. Buka formulir baru untuk melanjutkan.'),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Kembali'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final general = _serverError?.message;
     return PopScope<Object?>(
       canPop: !_saving,

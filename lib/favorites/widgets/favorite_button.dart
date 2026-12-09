@@ -6,10 +6,8 @@ import '../../listings/widgets/listing_style.dart';
 import '../favorites_store.dart';
 
 /// Gerbang Member bersama, dipertahankan untuk pemanggil favorit.
-Future<bool> ensureFavoriteAccess(
-  BuildContext context,
-  ApiSession session,
-) => ensureMemberAccess(context, session);
+Future<bool> ensureFavoriteAccess(BuildContext context, ApiSession session) =>
+    ensureMemberAccess(context, session);
 
 /// Simpan atau hapus favorit untuk [listingId], lalu tampilkan hasilnya.
 Future<void> toggleFavorite(
@@ -25,6 +23,9 @@ Future<void> toggleFavorite(
         .toggle(listingId, fallback: initial);
     _toast(messenger, saved ? 'Disimpan ke favorit.' : 'Dihapus dari favorit.');
   } on ApiException catch (e) {
+    if (context.mounted && showMemberAccessRecovery(context, session, e)) {
+      return;
+    }
     _toast(messenger, e.message);
   }
 }

@@ -14,6 +14,7 @@ class FakeListingApi {
   int total;
   bool owner;
   bool failCatalog = false;
+  bool expireMutation = false;
   bool loggedIn = false;
   bool profileComplete = true;
   String status = 'Available';
@@ -80,6 +81,11 @@ class FakeListingApi {
         'account': {'id': 9, 'username': 'nugraha', 'email': 'n@x.id'},
         'profile_complete': profileComplete,
       });
+    }
+    if (expireMutation && method != 'GET') {
+      return _json({
+        'error': {'code': 'not_authenticated'},
+      }, 401);
     }
     if (path == '/api/v1/listings/mine/') {
       if (!loggedIn) {

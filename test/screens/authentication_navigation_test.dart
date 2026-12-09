@@ -10,6 +10,45 @@ import 'package:pakelagi_mobile/screens/register_page.dart';
 import '../favorites/fake_favorite_api.dart';
 
 void main() {
+  testWidgets('Favorit 401 menawarkan masuk kembali tanpa replay POST', (
+    tester,
+  ) async {
+    var writes = 0;
+    final session = ApiSession(
+      client: MockClient((r) async {
+        if (r.url.path.endsWith('/token/')) {
+          return http.Response(
+            '{"token":"t","account":{"id":7,"username":"nina"},"profile_complete":true}',
+            200,
+          );
+        }
+        if (r.method == 'POST') {
+          writes++;
+          return http.Response('{"error":{"code":"not_authenticated"}}', 401);
+        }
+        return http.Response('{"count":0,"results":[]}', 200);
+      }),
+    );
+    await session.login('nina', 'sandi');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: FavoriteButton(session: session, listingId: 1)),
+      ),
+    );
+    await tester.tap(find.byType(IconButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk kembali'), findsOneWidget);
+    await tester.tap(find.text('Masuk kembali'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'nina');
+    await tester.enterText(find.byType(TextFormField).at(1), 'sandi');
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
+    expect(session.isLoggedIn, isTrue);
+    expect(writes, 1);
+    expect(find.byType(LoginPage), findsNothing);
+  });
+
   testWidgets('Member lengkap langsung menjalankan Favorit sekali', (
     tester,
   ) async {

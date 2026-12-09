@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
+import '../../screens/member_gate.dart';
 import '../../listings/utils/format.dart';
 import '../../listings/widgets/listing_image.dart';
 import '../../listings/widgets/listing_style.dart';
@@ -25,7 +26,12 @@ Future<FavoriteNoteResult?> showFavoriteNoteSheet(
   useSafeArea: true,
   showDragHandle: true,
   backgroundColor: const Color(0xFFFBF8F3),
-  builder: (_) => _NoteSheet(store: store, favorite: favorite),
+  builder: (_) => ScaffoldMessenger(
+    child: Scaffold(
+      backgroundColor: const Color(0xFFFBF8F3),
+      body: _NoteSheet(store: store, favorite: favorite),
+    ),
+  ),
 );
 
 /// Dialog konfirmasi hapus favorit. Dipakai sheet catatan dan menu kartu.
@@ -71,9 +77,28 @@ class _NoteSheetState extends State<_NoteSheet> {
   late final _note = TextEditingController(text: widget.favorite.note);
   bool _busy = false;
   String? _error;
+  late final int _authenticationRevision;
+  bool _invalid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _authenticationRevision = widget.store.session.authenticationRevision;
+    widget.store.session.addListener(_onSessionChanged);
+  }
+
+  void _onSessionChanged() {
+    if (_authenticationRevision ==
+        widget.store.session.authenticationRevision) {
+      return;
+    }
+    _note.clear();
+    setState(() => _invalid = true);
+  }
 
   @override
   void dispose() {
+    widget.store.session.removeListener(_onSessionChanged);
     _note.dispose();
     super.dispose();
   }
@@ -95,11 +120,19 @@ class _NoteSheetState extends State<_NoteSheet> {
         _busy = false;
         _error = e.fieldError('note') ?? e.message;
       });
+      showMemberAccessRecovery(
+        context,
+        widget.store.session,
+        e,
+        onReady: () async {
+          if (mounted) Navigator.of(context).pop();
+        },
+      );
     }
   }
 
   void _save() {
-    if (_busy) return;
+    if (_busy || _invalid) return;
     _run(
       () => widget.store.updateNote(widget.favorite, _note.text.trim()),
       FavoriteNoteResult.saved,
@@ -107,8 +140,12 @@ class _NoteSheetState extends State<_NoteSheet> {
   }
 
   Future<void> _remove() async {
-    if (_busy || !await confirmRemoveFavorite(context, widget.favorite)) return;
-    if (!mounted) return;
+    if (_busy ||
+        _invalid ||
+        !await confirmRemoveFavorite(context, widget.favorite)) {
+      return;
+    }
+    if (!mounted || _invalid) return;
     _run(
       () => widget.store.remove(widget.favorite),
       FavoriteNoteResult.removed,
@@ -218,7 +255,7 @@ class _NoteSheetState extends State<_NoteSheet> {
             const SizedBox(height: 8),
             TextField(
               controller: _note,
-              enabled: !_busy,
+              enabled: !_busy && !_invalid,
               minLines: 4,
               maxLines: 6,
               maxLength: favoriteNoteMaxLength,
@@ -263,7 +300,7 @@ class _NoteSheetState extends State<_NoteSheet> {
                   foregroundColor: const Color(0xFF9A2E22),
                   padding: EdgeInsets.zero,
                 ),
-                onPressed: _busy ? null : _remove,
+                onPressed: _busy || _invalid ? null : _remove,
                 icon: const Icon(Icons.delete_outline_rounded, size: 20),
                 label: const Text('Hapus dari favorit'),
               ),
@@ -275,7 +312,7 @@ class _NoteSheetState extends State<_NoteSheet> {
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: const StadiumBorder(),
               ),
-              onPressed: _busy ? null : _save,
+              onPressed: _busy || _invalid ? null : _save,
               child: _busy
                   ? const SizedBox.square(
                       dimension: 20,
