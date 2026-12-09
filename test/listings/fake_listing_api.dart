@@ -14,6 +14,7 @@ class FakeListingApi {
   int total;
   bool owner;
   bool failCatalog = false;
+  bool expireMutation = false;
   bool loggedIn = false;
   bool profileComplete = true;
   String status = 'Available';
@@ -136,20 +137,18 @@ class FakeListingApi {
     requests.add(request);
     final path = request.url.path;
     final method = request.method;
-
-    if (path == '/accounts/login/') {
-      return http.Response(
-        '',
-        200,
-        headers: {'set-cookie': 'csrftoken=tok; Path=/'},
-      );
-    }
-    if (path == '/api/v1/accounts/login/') {
+    if (path == '/api/v1/auth/token/') {
       loggedIn = true;
       return _json({
+        'token': 'test-token',
         'account': {'id': 9, 'username': 'nugraha', 'email': 'n@x.id'},
         'profile_complete': profileComplete,
       });
+    }
+    if (expireMutation && method != 'GET') {
+      return _json({
+        'error': {'code': 'not_authenticated'},
+      }, 401);
     }
     if (path == '/api/v1/listings/mine/') {
       if (!loggedIn) {

@@ -1,30 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api_session.dart';
-import '../../listings/widgets/listing_login_sheet.dart';
+import '../../account/member_gate.dart';
 import '../../listings/widgets/listing_style.dart';
 import '../favorites_store.dart';
 
-/// Pastikan pengguna boleh memakai favorit: guest diminta masuk dulu, akun
-/// tanpa profil lengkap diberi tahu. Mengembalikan `true` kalau boleh lanjut.
-Future<bool> ensureFavoriteAccess(
-  BuildContext context,
-  ApiSession session,
-) async {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  if (!session.isLoggedIn) {
-    await showListingLoginSheet(context, session);
-    if (!session.isLoggedIn) return false;
-  }
-  if (!session.profileComplete) {
-    _toast(
-      messenger,
-      'Lengkapi profil (nama tampilan) dulu sebelum menyimpan favorit.',
-    );
-    return false;
-  }
-  return true;
-}
+/// Gerbang Member bersama, dipertahankan untuk pemanggil favorit.
+Future<bool> ensureFavoriteAccess(BuildContext context, ApiSession session) =>
+    ensureMemberAccess(context, session);
 
 /// Simpan atau hapus favorit untuk [listingId], lalu tampilkan hasilnya.
 Future<void> toggleFavorite(
@@ -40,6 +23,9 @@ Future<void> toggleFavorite(
         .toggle(listingId, fallback: initial);
     _toast(messenger, saved ? 'Disimpan ke favorit.' : 'Dihapus dari favorit.');
   } on ApiException catch (e) {
+    if (context.mounted && showMemberAccessRecovery(context, session, e)) {
+      return;
+    }
     _toast(messenger, e.message);
   }
 }

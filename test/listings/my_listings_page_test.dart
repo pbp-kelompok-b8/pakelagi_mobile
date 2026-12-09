@@ -22,14 +22,9 @@ Future<void> _pumpSell(WidgetTester tester, FakeListingApi api) async {
 Future<void> _login(WidgetTester tester) async {
   await tester.tap(find.text('Masuk'));
   await tester.pumpAndSettle();
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Username'),
-    'nugraha',
-  );
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Kata sandi'),
-    'rahasia',
-  );
+  await tester.enterText(find.byType(TextFormField).first, 'nugraha');
+  await tester.enterText(find.byType(TextFormField).last, 'rahasia');
+  await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
   await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
   await tester.pumpAndSettle();
 }
@@ -63,6 +58,36 @@ void main() {
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Masuk untuk mulai berjualan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('profil belum lengkap menampilkan gerbang profil', (
+    tester,
+  ) async {
+    final api = FakeListingApi()..profileComplete = false;
+    await _pumpSell(tester, api);
+    await _login(tester);
+    expect(find.text('Satu langkah lagi'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lengkapi profil dulu'), findsOneWidget);
+    expect(api.requestsTo('/api/v1/listings/mine/'), isEmpty);
+    await tester.tap(find.text('Lengkapi profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Satu langkah lagi'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(api.session.isLoggedIn, isTrue);
+    expect(find.text('Lengkapi profil dulu'), findsOneWidget);
+
+    await tester.tap(find.text('Lengkapi profil'));
+    await tester.pumpAndSettle();
+    api.profileComplete = true;
+    api.session.setProfileComplete(true);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Kemeja flanel 21'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -136,7 +161,7 @@ void main() {
 
     final post = api.requestsTo('/api/v1/listings/', 'POST').single;
     final body = jsonDecode(post.body) as Map<String, dynamic>;
-    expect(post.headers['X-CSRFToken'], 'tok');
+    expect(post.headers['Authorization'], 'Token test-token');
     expect(body['title'], 'Kemeja linen putih');
     expect(body['category'], 'Outerwear');
     expect(body['size'], 'XL');

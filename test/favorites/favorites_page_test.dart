@@ -26,6 +26,24 @@ Future<FakeFavoriteApi> _pumpPage(
 }
 
 void main() {
+  testWidgets('profil incomplete membuka onboarding lalu memuat favorit sekali', (
+    tester,
+  ) async {
+    final api = FakeFavoriteApi()..profileComplete = false;
+    await _pumpPage(tester, api: api);
+    expect(api.requestsTo('/api/v1/favorites/'), isEmpty);
+
+    await tester.tap(find.text('Lengkapi profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Satu langkah lagi'), findsOneWidget);
+    api.profileComplete = true;
+    api.session.setProfileComplete(true);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Semua · 3'), findsOneWidget);
+    expect(api.requestsTo('/api/v1/favorites/'), hasLength(1));
+  });
+
   testWidgets('guest diajak masuk dan tidak memanggil API favorit', (
     tester,
   ) async {
@@ -39,6 +57,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'david');
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.pumpAndSettle();
 
@@ -181,11 +200,12 @@ void main() {
 
     await tester.tap(find.byTooltip('Simpan ke favorit'));
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke Pakelagi'), findsOneWidget);
+    expect(find.text('Selamat datang kembali.'), findsOneWidget);
     expect(api.requestsTo('/api/v1/favorites/', 'POST'), isEmpty);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'david');
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.pumpAndSettle();
 
@@ -193,5 +213,31 @@ void main() {
     expect(api.requestsTo('/api/v1/favorites/', 'POST'), hasLength(1));
     expect(find.byTooltip('Hapus dari favorit'), findsOneWidget);
     expect(find.text('Disimpan ke favorit.'), findsOneWidget);
+  });
+
+  testWidgets('login pada modal tidak menghilangkan konteks aksi favorit', (
+    tester,
+  ) async {
+    final api = FakeFavoriteApi(available: 0, sold: 0);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FavoriteButton(session: api.session, listingId: 77),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Simpan ke favorit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'david');
+    await tester.enterText(find.byType(TextFormField).at(1), 'rahasia');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
+
+    expect(api.session.isLoggedIn, isTrue);
+    expect(api.requestsTo('/api/v1/favorites/', 'POST'), hasLength(1));
+    expect(find.text('Disimpan ke favorit.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

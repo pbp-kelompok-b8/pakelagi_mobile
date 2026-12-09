@@ -47,7 +47,7 @@ void main() {
   });
 
   test(
-    'add, updateNote, dan remove memakai endpoint dan CSRF yang benar',
+    'add, updateNote, dan remove memakai endpoint dan token yang benar',
     () async {
       final api = FakeFavoriteApi(available: 0, sold: 0);
       await api.login();
@@ -56,7 +56,7 @@ void main() {
       final created = await service.add(42);
       final post = api.requestsTo('/api/v1/favorites/', 'POST').single;
       expect(jsonDecode(post.body), {'listing_id': 42});
-      expect(post.headers['X-CSRFToken'], 'tok');
+      expect(post.headers['Authorization'], 'Token test-token');
       expect(created.listing.id, 42);
 
       final updated = await service.updateNote(created.id, 'Tanya COD');

@@ -5,6 +5,42 @@ import 'package:pakelagi_mobile/main.dart';
 import 'listings/fake_listing_api.dart';
 
 void main() {
+  testWidgets('Guest account fits narrow screens and opens journal', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.text('Akun'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk'), findsOneWidget);
+    await tester.tap(find.text('Daftar akun baru'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mulai pakai lagi.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup'));
+    await tester.pumpAndSettle();
+    final accountScroll = find.descendant(
+      of: find.byKey(const PageStorageKey('akun-guest')),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Tentang Pakelagi'),
+      200,
+      scrollable: accountScroll,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tentang Pakelagi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutDialog), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jurnal slow fashion'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Cari panduan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Beranda renders and local interactions work', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -26,10 +62,10 @@ void main() {
     // Favorit tersimpan di server, jadi guest diminta masuk dulu.
     await tester.tap(find.byTooltip('Simpan ke favorit').first);
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke Pakelagi'), findsOneWidget);
-    await tester.tapAt(const Offset(195, 20)); // tutup sheet
+    expect(find.text('Selamat datang kembali.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup'));
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke Pakelagi'), findsNothing);
+    expect(find.text('Selamat datang kembali.'), findsNothing);
     expect(find.byTooltip('Hapus dari favorit'), findsNothing);
 
     await tester.scrollUntilVisible(
@@ -67,14 +103,16 @@ void main() {
 
     await tester.tap(find.text('Akun'));
     await tester.pumpAndSettle();
-    expect(find.text('Profil dan Akun'), findsOneWidget);
-
-    await tester.tap(find.text('Laporan'));
+    expect(
+      find.text('Satu akun untuk menyimpan, menghubungi, dan menjual.'),
+      findsOneWidget,
+    );
+    expect(find.text('Daftar akun baru'), findsOneWidget);
+    await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
-    expect(find.text('Laporan dan Moderasi'), findsOneWidget);
-    await tester.pageBack();
+    expect(find.text('Selamat datang kembali.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup'));
     await tester.pumpAndSettle();
-    expect(find.text('Profil dan Akun'), findsOneWidget);
 
     await tester.tap(find.text('Beranda'));
     await tester.pumpAndSettle();

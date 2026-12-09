@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 
 import '../../core/api_session.dart';
 import '../models/guide.dart';

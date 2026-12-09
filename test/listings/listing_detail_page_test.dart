@@ -41,6 +41,72 @@ Future<void> _pumpDetail(
 }
 
 void main() {
+  testWidgets('detail membuang kontrol pemilik segera ketika sesi berubah', (
+    tester,
+  ) async {
+    final api = FakeListingApi(owner: true);
+    await api.session.login('nina', 'sandi');
+    await _pumpDetail(tester, api);
+    expect(find.text('Ubah'), findsOneWidget);
+    await api.session.login('akun-baru', 'sandi');
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah'), findsNothing);
+    expect(find.text('Hapus'), findsNothing);
+    expect(find.text('Tandai terjual'), findsNothing);
+  });
+
+  testWidgets('status 401 login ulang hanya memuat ulang detail tanpa replay', (
+    tester,
+  ) async {
+    final api = FakeListingApi(owner: true)..expireMutation = true;
+    await api.session.login('nina', 'sandi');
+    await _pumpDetail(tester, api);
+    await tester.ensureVisible(find.text('Tandai terjual'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tandai terjual'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk kembali'), findsOneWidget);
+    await tester.tap(find.text('Masuk kembali'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'nina');
+    await tester.enterText(find.byType(TextFormField).at(1), 'sandi');
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
+    expect(api.requestsTo('/api/v1/listings/1/status/', 'POST'), hasLength(1));
+    expect(api.requestsTo('/api/v1/listings/1/'), hasLength(2));
+  });
+
+  testWidgets(
+    'konfirmasi hapus dari sesi lama tidak dikirim setelah login berubah',
+    (tester) async {
+      final api = FakeListingApi(owner: true);
+      await api.session.login('nina', 'sandi');
+      await _pumpDetail(tester, api);
+      await tester.ensureVisible(find.text('Hapus'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus'));
+      await tester.pumpAndSettle();
+      await api.session.login('akun-baru', 'sandi');
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+      await tester.pumpAndSettle();
+      expect(api.requestsTo('/api/v1/listings/1/', 'DELETE'), isEmpty);
+    },
+  );
+
+  testWidgets('kartu penjual membuka profil publik tanpa guard login', (
+    tester,
+  ) async {
+    final api = FakeListingApi();
+    await _pumpDetail(tester, api);
+    await tester.scrollUntilVisible(find.text('Lihat profil penjual'), 200);
+    await tester.ensureVisible(find.text('Lihat profil penjual'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lihat profil penjual'));
+    await tester.pumpAndSettle();
+    expect(find.text('Profil publik'), findsOneWidget);
+    expect(find.text('Masuk'), findsNothing);
+  });
+
   testWidgets('detail menampilkan data listing dari API', (tester) async {
     final api = FakeListingApi();
     Object? result = 'belum';

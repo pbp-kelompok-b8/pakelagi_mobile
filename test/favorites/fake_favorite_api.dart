@@ -85,21 +85,14 @@ class FakeFavoriteApi {
     requests.add(request);
     final path = request.url.path;
     final method = request.method;
-
-    if (path == '/accounts/login/') {
-      return http.Response(
-        '',
-        200,
-        headers: {'set-cookie': 'csrftoken=tok; Path=/'},
-      );
-    }
-    if (path == '/api/v1/accounts/login/') {
+    if (path == '/api/v1/auth/token/') {
       return _json({
+        'token': 'test-token',
         'account': {'id': 7, 'username': 'david', 'email': 'd@x.id'},
         'profile_complete': profileComplete,
       });
     }
-    if (path == '/api/v1/accounts/logout/') return _json({'detail': 'ok'});
+    if (path == '/api/v1/auth/logout/') return _json({'detail': 'ok'});
 
     if (path.startsWith('/api/v1/favorites/')) {
       if (sessionExpired) {

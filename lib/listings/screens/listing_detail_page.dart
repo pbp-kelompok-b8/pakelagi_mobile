@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../chats/screens/chat_page.dart';
 import '../../chats/services/chat_service.dart';
 import '../../core/api_session.dart';
+import '../../account/member_gate.dart';
+import '../../profiles/screens/public_profile_page.dart';
 import '../../favorites/favorites_store.dart';
 import '../../favorites/widgets/favorite_button.dart';
 import '../../orders/screens/cart_page.dart';
@@ -47,27 +49,49 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
   late final ChatService _chats = ChatService(widget.service.session);
 
   ApiSession get _session => widget.service.session;
+  late int _revision;
+  int _request = 0;
+
+  void _sessionChanged() {
+    if (_revision == widget.service.session.authenticationRevision) return;
+    _revision = widget.service.session.authenticationRevision;
+    _request++;
+    setState(() {
+      _listing = null;
+      _loading = false;
+      _error = const ApiException('Sesi berubah. Muat ulang detail listing.');
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.service.session.removeListener(_sessionChanged);
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _revision = widget.service.session.authenticationRevision;
+    widget.service.session.addListener(_sessionChanged);
     _load();
   }
 
   Future<void> _load() async {
+    final request = ++_request;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final listing = await widget.service.fetchDetail(widget.listingId);
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _listing = listing;
         _loading = false;
       });
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -168,7 +192,7 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
             : 'Listing kembali dijual.',
       );
     } on ApiException catch (e) {
-      if (mounted) _toast(e.message);
+      if (mounted) _actionError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -194,6 +218,7 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
   Future<void> _delete() async {
     final listing = _listing;
     if (listing == null || _busy) return;
+    final revision = widget.service.session.authenticationRevision;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -218,6 +243,10 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    if (revision != widget.service.session.authenticationRevision) {
+      await _load();
+      return;
+    }
 
     setState(() => _busy = true);
     try {
@@ -229,7 +258,21 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _toast(e.message);
+      _actionError(e);
+    }
+  }
+
+  void _actionError(ApiException error) {
+    if (!showMemberAccessRecovery(
+      context,
+      widget.service.session,
+      error,
+      onReady: _load,
+    )) {
+      _toast(error.message);
+    } else {
+      // Discard owner-only controls until a fresh server read after recovery.
+      setState(() => _listing = null);
     }
   }
 
@@ -638,6 +681,17 @@ class _ListingDetailPageState extends State<ListingDetailPage> {
                 ),
               ),
             ],
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => PublicProfilePage(
+                  session: widget.service.session,
+                  userId: seller.id,
+                ),
+              ),
+            ),
+            child: const Text('Lihat profil penjual'),
           ),
           const SizedBox(height: 10),
           const Text(

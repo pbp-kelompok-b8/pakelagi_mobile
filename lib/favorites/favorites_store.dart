@@ -14,7 +14,7 @@ import 'services/favorite_service.dart';
 class FavoritesStore extends ChangeNotifier {
   FavoritesStore({FavoriteService? service})
     : service = service ?? FavoriteService() {
-    _accountId = session.isLoggedIn ? session.account?.id : null;
+    _authenticationRevision = session.authenticationRevision;
     session.addListener(_onSessionChanged);
   }
 
@@ -37,9 +37,9 @@ class FavoritesStore extends ChangeNotifier {
   final Set<int> _removedBeforeLoad = {};
   final Set<int> _busy = {};
   bool _loaded = false;
-  Future<void>? _loading;
+  Future<ApiException?>? _loading;
   ApiException? _error;
-  int? _accountId;
+  late int _authenticationRevision;
 
   /// Naik setiap kali akun berganti; respons lama dari akun sebelumnya dibuang.
   int _generation = 0;
@@ -70,26 +70,35 @@ class FavoritesStore extends ChangeNotifier {
 
   /// Muat ulang semua favorit. Tidak melempar error; lihat [error].
   /// Pemanggilan bersamaan berbagi satu request.
-  Future<void> refresh() => _loading ??= _fetch().whenComplete(() {
-    _loading = null;
-    notifyListeners();
-  });
+  Future<void> refresh() async {
+    await _refreshResult();
+  }
 
-  Future<void> _fetch() async {
+  Future<ApiException?> _refreshResult() =>
+      _loading ??= _fetch().whenComplete(() {
+        _loading = null;
+        notifyListeners();
+      });
+
+  Future<ApiException?> _fetch() async {
     final generation = _generation;
     _error = null;
     notifyListeners();
     try {
       final items = await service.fetchAll();
-      if (generation != _generation) return;
+      if (generation != _generation) return null;
       _items = items;
       _removedBeforeLoad.clear();
       _loaded = true;
     } on ApiException catch (e) {
-      if (generation != _generation) return;
-      _error = e;
-      _handleForbidden(e);
+      if (generation == _generation) {
+        _error = e;
+        _handleForbidden(e);
+      }
+      // Keep the originating operation's error without restoring private state.
+      return e;
     }
+    return null;
   }
 
   /// Simpan atau hapus favorit untuk [listingId]; mengembalikan status baru.
@@ -111,7 +120,14 @@ class FavoritesStore extends ChangeNotifier {
       if (favorite == null) {
         // Status "tersimpan" baru diketahui dari API listing; id favoritnya
         // perlu diambil dulu sebelum bisa dihapus.
-        await refresh();
+        final refreshError = await _refreshResult();
+        if (refreshError != null) throw refreshError;
+        if (generation != _generation) {
+          throw const ApiException(
+            'Sesi berubah. Silakan buka kembali favorit.',
+            code: 'stale_session',
+          );
+        }
         final error = _error;
         if (error != null) throw error;
         favorite = favoriteFor(listingId);
@@ -129,8 +145,10 @@ class FavoritesStore extends ChangeNotifier {
   }
 
   Future<Favorite> updateNote(Favorite favorite, String note) async {
+    final generation = _generation;
     try {
       final updated = await service.updateNote(favorite.id, note);
+      if (generation != _generation) return updated;
       _upsert(updated);
       notifyListeners();
       return updated;
@@ -190,21 +208,19 @@ class FavoritesStore extends ChangeNotifier {
     _removedBeforeLoad.add(listingId);
   }
 
-  /// 403 karena profil belum lengkap -> tandai profil; 403 lain berarti sesi
-  /// di server sudah habis, jadi sesi lokal dihapus (sama dengan modul listing).
+  /// Profil belum lengkap tetap login; penolakan izin lain bukan sesi habis.
+  /// ApiSession menangani 401 dan kode sesi tidak valid.
   void _handleForbidden(ApiException error) {
     if (error.statusCode != 403) return;
     if (error.isProfileIncomplete) {
       session.setProfileComplete(false);
-    } else if (session.isLoggedIn) {
-      session.logout();
     }
   }
 
   void _onSessionChanged() {
-    final accountId = session.isLoggedIn ? session.account?.id : null;
-    if (accountId == _accountId) return;
-    _accountId = accountId;
+    final revision = session.authenticationRevision;
+    if (revision == _authenticationRevision) return;
+    _authenticationRevision = revision;
     forget();
   }
 }

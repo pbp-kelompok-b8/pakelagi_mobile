@@ -113,7 +113,21 @@ Target arsitektur integrasi adalah aplikasi Flutter menggunakan HTTP/JSON untuk 
 3. Backend membaca atau mengubah database Pakelagi, lalu mengembalikan response JSON dengan status HTTP.
 4. Aplikasi Flutter mengubah response menjadi model/data UI. Perubahan melalui web dan mobile akan menggunakan backend/database yang sama sehingga data dapat dibagikan.
 
-**Kondisi saat ini:** modul listing sudah mengirim request ke backend lewat `ApiSession` (`lib/core/api_session.dart`). Kelas ini menyimpan cookie `sessionid`/`csrftoken`, mengambil token CSRF dari `/accounts/login/`, dan mengirim header `X-CSRFToken` serta `Referer` untuk request yang mengubah data. Modul lain bisa memakai `ApiSession.instance` yang sama. Untuk sementara, login dilakukan dari tab Jual sampai halaman Akun terhubung ke backend.
+**Autentikasi Flutter:** modul memakai `ApiSession` (`lib/core/api_session.dart`) bersama melalui `ApiSession.instance`. Login dan registrasi menggunakan token DRF. Request terautentikasi mengirim `Authorization: Token <key>` hanya ke origin backend yang dikonfigurasi. Token, identitas akun, dan ringkasan profil disimpan **hanya dalam memori**, bukan cookie atau penyimpanan persisten; restart aplikasi memerlukan login lagi. Jangan mencatat token ke log.
+
+Flutter tidak mengambil cookie `sessionid`/`csrftoken` atau mengirim `X-CSRFToken`. Website tetap memakai alur sesi Django + CSRF yang terpisah; konfigurasi CORS tidak menggantikan autentikasi maupun pemeriksaan CSRF website.
+
+Logout memanggil `POST /api/v1/auth/logout/` untuk mencabut token. State lokal tetap dibersihkan bila request gagal, tetapi kegagalan jaringan berarti pencabutan di server **belum dapat dipastikan**. Respons autentikasi tidak valid membersihkan sesi; pengguna perlu masuk kembali. Logout bukan penghapusan akun: alur penghapusan akun memiliki konfirmasi dan kontrak tersendiri, bukan bagian dari setup token/CORS ini.
+
+### Hapus profil, bukan hapus akun
+
+Menu **Hapus profil** pada halaman Akun membuka konfirmasi sebelum mengirim `DELETE /api/v1/profiles/me/` dengan token DRF. Endpoint tersedia setelah backend versi fitur ini dideploy; deployment PWS belum diverifikasi manual. Berhasil menghasilkan `204` kosong, termasuk bila profil sudah tidak ada. Hanya biodata profil dan referensi URL gambar yang dihapus: akun, email akun, token/login, listing, favorite, guide, dan report tetap ada. File pada host gambar eksternal tidak dihapus.
+
+Setelah sukses, aplikasi membersihkan ringkasan/draf/model profil, menetapkan status belum lengkap, dan menampilkan halaman akun non-Member dengan pilihan onboarding. Profil dapat dibuat kembali. Pembatalan tidak mengirim DELETE. `401` meminta login ulang; `403` dari DELETE adalah kegagalan izin/keamanan dan tidak dianggap profil berhasil dihapus.
+
+Jika hasil request tidak pasti, aplikasi tidak mengulang DELETE otomatis dan tidak mengklaim sukses. Gunakan **Periksa status profil** untuk GET profil sendiri; `403 profile_incomplete` pada pemeriksaan ini menyinkronkan status belum lengkap. Ini tidak membuktikan transaksi DELETE sebelumnya berhasil.
+
+**Hapus akun** memakai endpoint terpisah, `POST /api/v1/accounts/delete/`, dengan konfirmasi username/password dan konsekuensi permanen lebih luas. Flutter kini memakai token `ApiSession` untuk hapus akun, tanpa cookie/CSRF atau endpoint token tambahan. Hanya respons `204` dianggap sukses: state lokal dibuang tanpa request logout tambahan. Error `400/403/429` mempertahankan sesi dengan pesan aman; `401` membersihkan autentikasi. Timeout/koneksi putus atau hasil server tidak pasti tidak diulang otomatis dan tidak dianggap sukses; cache privat serta sesi lokal ditinggalkan, lalu pengguna dapat masuk kembali untuk memeriksa akses (bukan bukti transaksi hapus berhasil). Konfirmasi username/password dibersihkan setelah request. Retensi/anonymisasi report dan catatan moderator §7.2 tidak diimplementasikan oleh integrasi Flutter ini. Website berbasis sesi tetap wajib CSRF untuk operasi hapus; Flutter memakai token, dan Flutter Web tetap memerlukan CORS yang sesuai.
 
 ### Endpoint DRF di PWS
 
@@ -121,8 +135,9 @@ Semua path pada tabel relatif terhadap `/api/v1/` (misalnya `GET /api/v1/categor
 
 | Area | Metode dan path |
 |---|---|
-| Akun | `POST accounts/register/`; `POST accounts/login/`; `POST accounts/logout/`; `POST accounts/delete/` |
-| Profil | `POST profiles/`; `GET`, `PATCH profiles/me/`; `GET profiles/<user_id>/` |
+| Autentikasi Flutter (token DRF) | `POST auth/register/`; `POST auth/token/`; `POST auth/logout/` |
+| Akun website (sesi + CSRF, bukan login Flutter) | `POST accounts/register/`; `POST accounts/login/`; `POST accounts/logout/`; `POST accounts/delete/` |
+| Profil | `POST profiles/`; `GET`, `PATCH`, `DELETE profiles/me/`; `GET profiles/<user_id>/` |
 | Kategori | `GET categories/` |
 | Listing | `GET`, `POST listings/`; `GET`, `PATCH`, `DELETE listings/<id>/`; `POST listings/<id>/status/`; `GET listings/mine/`; `GET listings/locations/` |
 | Moderasi listing | `GET listings/moderation/`; `POST listings/<id>/moderate/` (hanya moderator) |
@@ -136,7 +151,7 @@ Semua path pada tabel relatif terhadap `/api/v1/` (misalnya `GET /api/v1/categor
 
 Untuk mencoba endpoint publik: `curl -H 'Accept: application/json' https://david-liman-pakelagi.pws.cs.ui.ac.id/api/v1/categories/`. Jika menjalankan Django lokal, ganti host dengan `http://127.0.0.1:8000`.
 
-Endpoint privat menggunakan **Django session authentication**. Klien perlu menyimpan cookie sesi serta mengirim token CSRF untuk request yang mengubah data. Lihat [README backend](https://github.com/pbp-kelompok-b8/pakelagi/blob/main/README.md#9-api-pakelagi-django-rest-framework) untuk setup, payload, dan alur login/CSRF.
+Untuk Flutter, endpoint privat memakai header token di atas. `POST auth/register/` dan `POST auth/token/` tidak memerlukan CSRF; endpoint website berbasis sesi tetap memerlukannya untuk operasi tulis. Lihat [kontrak akun/profil backend](https://github.com/pbp-kelompok-b8/pakelagi/blob/main/docs/feat/profile/accounts-profiles-api-specification.md) untuk payload dan perbedaan kedua alur.
 
 ---
 
@@ -173,6 +188,27 @@ Secara default aplikasi memakai backend PWS. Untuk server Django lokal dari emul
 flutter run --dart-define=PAKELAGI_API_URL=http://10.0.2.2:8000
 ```
 
+Untuk Flutter Web lokal, gunakan origin dan port browser yang tetap:
+
+```bash
+flutter run -d chrome --web-port=3000 --dart-define=PAKELAGI_API_URL=http://127.0.0.1:8000
+```
+
+`PAKELAGI_API_URL` adalah URL dasar backend tanpa `/api/v1/`; `ApiSession` menambahkan prefiks tersebut. Emulator Android memakai `10.0.2.2` untuk mengakses komputer host, bukan `localhost`. Perangkat fisik memerlukan alamat backend yang dapat dijangkau perangkat (misalnya IP LAN untuk development). Native Android/iOS tidak menerapkan CORS; gunakan HTTPS untuk production dan jangan melonggarkan kebijakan transport production demi HTTP lokal.
+
+### CORS Flutter Web dan deployment backend
+
+Browser menerapkan CORS, termasuk preflight untuk `Authorization` dan `Content-Type`. Pada Django development (`PRODUCTION=False`), origin HTTP localhost/127.0.0.1 dengan port development diizinkan. Pada production, operator backend harus menetapkan allowlist **origin frontend exact**, dipisahkan koma, misalnya:
+
+```dotenv
+PRODUCTION=True
+CORS_ALLOWED_ORIGINS=https://flutter.example.com,https://preview.example.com:8443
+```
+
+Contoh tersebut adalah placeholder, bukan origin deployment yang telah diverifikasi. Origin mencakup skema, host, dan port bila bukan default; jangan tambahkan path atau trailing slash. Jangan gunakan wildcard. Allowlist kosong atau origin tak terdaftar tidak mendapat header izin CORS. Ini bukan jaminan status HTTP `403`: CORS membatasi pembacaan oleh browser, bukan akses native/curl.
+
+`CSRF_TRUSTED_ORIGINS` adalah konfigurasi terpisah untuk website berbasis sesi, **bukan** sumber allowlist CORS. Token Flutter tidak memerlukan cookie lintas-origin atau `Access-Control-Allow-Credentials`. Sebelum rilis, tetapkan origin nyata lalu verifikasi preflight dan request aktual di browser dari origin yang diizinkan serta origin lain. Jangan menyimpan token di dokumentasi atau environment frontend.
+
 Tanpa koneksi, Beranda, Katalog, dan Jual menampilkan pesan error dengan tombol coba lagi, dan halaman lain tetap bisa dipakai. Gunakan bottom navigation untuk berpindah antara Beranda, Katalog, Jual, Jurnal, dan Akun. Buka Favorit lewat ikon hati di Beranda dan Laporan lewat Akun.
 
 ### Membuat APK Android (opsional)
@@ -189,7 +225,7 @@ APK hasil build secara default berada di `build/app/outputs/flutter-apk/app-rele
 
 - Entry point aplikasi: `lib/main.dart`.
 - Navigasi utama dan kerangka halaman: `lib/screens/main_shell.dart`.
-- Klien API bersama: `lib/core/api_config.dart` (alamat backend) dan `lib/core/api_session.dart` (sesi, CSRF, error).
+- Klien API bersama: `lib/core/api_config.dart` (alamat backend) dan `lib/core/api_session.dart` (token dalam memori, state autentikasi, upload multipart, error).
 - Modul listing: `lib/listings/` (`models/`, `services/listing_service.dart`, `screens/`, `widgets/`), keranjang dan pesanan di `lib/orders/`, chat di `lib/chats/`. Test inti ada di `test/` dan memakai backend palsu (`test/listings/fake_listing_api.dart`), jadi tidak butuh internet.
 - Modul favorit: `lib/favorites/` (`models/favorite.dart`, `services/favorite_service.dart`, `favorites_store.dart`, `screens/favorites_page.dart`, `widgets/`). Test ada di `test/favorites/` dan memakai backend palsu.
 - Beranda (`lib/screens/beranda_page.dart`) mengambil listing dari API lewat `ListingService` dan memakai tombol hati modul favorit; notifikasi dan kartu jurnal di dalamnya masih lokal. Jurnal (`lib/sustainable_guides/screens/jurnal_page.dart`) masih menampilkan data contoh lokal.

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../profiles/services/account_deletion_recovery.dart';
+
 import '../favorites/screens/favorites_page.dart';
 import '../listings/models/listing_filter.dart';
 import '../listings/screens/listing_catalog_page.dart';
@@ -8,11 +10,16 @@ import '../listings/services/listing_service.dart';
 import '../sustainable_guides/screens/jurnal_page.dart';
 import '../reports/screens/my_report_page.dart';
 import 'beranda_page.dart';
+import '../account/account_page.dart';
+import '../sustainable_guides/screens/my_drafts_page.dart';
 
 enum _Tab { beranda, katalog, jual, jurnal, akun }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key, this.listingService});
+  const MainShell({super.key, this.listingService, this.deletionAdapter});
+
+  /// Hanya tersedia setelah adapter login sesi Django terintegrasi.
+  final AccountDeletionAdapter? deletionAdapter;
 
   /// Bisa diganti di test supaya tidak memanggil server sungguhan.
   final ListingService? listingService;
@@ -56,22 +63,21 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  // void _openModule(String title, String description) {
-  //   ScaffoldMessenger.of(context).removeCurrentSnackBar();
-  //   Navigator.of(context).push<void>(
-  //     MaterialPageRoute<void>(
-  //       builder: (_) => Scaffold(
-  //         appBar: AppBar(title: Text(title)),
-  //         body: _ModulePreview(description: description),
-  //       ),
-  //     ),
-  //   );
-  // }
-
   void _openOwnReports() {
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    Navigator.of(context)
-        .push<void>(MaterialPageRoute<void>(builder: (_) => MyReportsPage()));
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MyReportsPage(session: _listings.session),
+      ),
+    );
+  }
+
+  void _openDrafts() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MyDraftsPage(session: _listings.session),
+      ),
+    );
   }
 
   @override
@@ -96,27 +102,21 @@ class _MainShellState extends State<MainShell> {
             ListingCatalogPage(service: _listings, request: _catalogRequest),
             MyListingsPage(service: _listings),
             const JurnalPage(),
-            _ModulePreview(
-              title: 'Profil dan Akun',
-              description:
-                  'Informasi profil dan pengaturan akun akan tampil di sini.',
-              action: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _openFavorites,
-                    icon: const Icon(Icons.favorite_border_rounded),
-                    label: const Text('Favorit'),
+            Column(
+              children: [
+                Expanded(
+                  child: AccountPage(
+                    session: _listings.session,
+                    deletionAdapter: widget.deletionAdapter,
+                    onAccountDeleted: () => _select(_Tab.beranda),
+                    onOpenJournal: () => _select(_Tab.jurnal),
+                    onOpenListings: () => _select(_Tab.jual),
+                    onOpenFavorites: _openFavorites,
+                    onOpenReports: _openOwnReports,
+                    onOpenDrafts: _openDrafts,
                   ),
-                  OutlinedButton.icon(
-                    onPressed: _openOwnReports,
-                    icon: const Icon(Icons.flag_outlined),
-                    label: const Text('Laporan'),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -159,40 +159,6 @@ class _MainShellState extends State<MainShell> {
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModulePreview extends StatelessWidget {
-  const _ModulePreview({this.title, required this.description, this.action});
-
-  final String? title;
-  final String description;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (title != null) ...[
-                Text(
-                  title!,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-              ],
-              Text(description, textAlign: TextAlign.center),
-              if (action != null) ...[const SizedBox(height: 16), action!],
-            ],
           ),
         ),
       ),
