@@ -132,9 +132,9 @@ Jelaskan bahwa transaksi dilakukan di luar Pakelagi. Jangan menyiratkan ada pemb
 
 ### 6.2 Ketergantungan endpoint storefront mobile
 
-Kontrak API Django saat ini mencantumkan `GET /api/v1/profiles/{user_id}/` untuk identitas profil publik, tetapi tidak mencantumkan endpoint JSON listing untuk etalase. Perilaku storefront versi Django yang dirujuk adalah HTML/HTMX, bukan API JSON. Dengan demikian, tampilan profil dasar dapat memakai API profil publik, tetapi tab listing dan hitungan pada aplikasi mobile memerlukan endpoint DRF tambahan yang disepakati dan tersedia di backend.
+Kontrak awal API Django mencantumkan `GET /api/v1/profiles/{user_id}/` untuk identitas profil publik dan tidak mencantumkan endpoint JSON listing untuk etalase; storefront web ketika itu hanya HTML/HTMX. Implementasi mobile dan backend kini menyepakati endpoint DRF tambahan `GET /api/v1/listings/sellers/<user_id>/` untuk data etalase. Endpoint ini harus tetap dilindungi tes kontrak backend dan dirilis bersama klien mobile.
 
-Rancangan tambahan mobile mengusulkan `GET /api/v1/profiles/<user_id>/listings/?tab=dijual|terjual&page=n`, response counts, hasil kartu listing, dan `has_more`. Ini adalah **dependensi yang harus diverifikasi/diimplementasikan**, bukan kontrak Django yang dapat diasumsikan aktif. Sebelum endpoint tersedia, jangan membuat data mock tampak seperti etalase produksi; tampilkan keadaan belum tersedia/error yang jelas.
+Endpoint menerima `tab=dijual|terjual`, `sort=terbaru|harga_terendah|harga_tertinggi`, dan `page=n`; respons mengembalikan seller, counts, hasil kartu, serta pagination. Hidden tidak boleh ditampilkan atau dihitung. Jangan menampilkan data mock sebagai etalase produksi.
 
 Jika endpoint storefront disetujui, perilaku bisnis mengikuti storefront Django: tab Dijual/Available dan Terjual/Sold terpisah; Hidden/moderasi tersembunyi tidak ditampilkan atau dihitung; hitungan total terpisah dari jumlah kartu; paginasi mobile mengikuti kontrak API yang disepakati. Jangan menganggap aturan HTML HTMX otomatis menjadi kontrak API.
 
